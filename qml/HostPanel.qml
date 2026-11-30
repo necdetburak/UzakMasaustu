@@ -1,0 +1,144 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Dialogs
+import QtQuick.Layouts
+import UzakMasaustu
+
+GroupBox {
+    id: root
+    title: qsTr("This computer")
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 12
+
+        Switch {
+            text: qsTr("Allow remote connections")
+            checked: Host.enabled
+            onToggled: Host.enabled = checked
+        }
+
+        Label {
+            visible: Host.errorString.length > 0
+            text: Host.errorString
+            color: "#d9534f"
+            wrapMode: Text.Wrap
+            Layout.fillWidth: true
+        }
+
+        Label {
+            visible: !Host.enabled
+            text: qsTr("Turn this on to let another computer view and control this screen.")
+            wrapMode: Text.Wrap
+            opacity: 0.8
+            Layout.fillWidth: true
+        }
+
+        GridLayout {
+            visible: Host.enabled
+            columns: 2
+            columnSpacing: 16
+            rowSpacing: 8
+            Layout.fillWidth: true
+
+            Label { text: qsTr("Computer name:") }
+            Label { text: Host.hostName; font.bold: true }
+
+            Label { text: qsTr("Address:") }
+            Label {
+                text: Host.addresses.length > 0
+                      ? Host.addresses.map(a => Host.port === 45455 ? a : a + ":" + Host.port).join("\n")
+                      : qsTr("No network connection")
+                font.bold: true
+                textFormat: Text.PlainText
+            }
+
+            Label { text: qsTr("PIN:") }
+            RowLayout {
+                Label {
+                    text: Host.pin
+                    font.pixelSize: 28
+                    font.bold: true
+                    font.family: "Consolas"
+                }
+                ToolButton {
+                    text: "↻"
+                    font.pixelSize: 18
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("Generate a new PIN")
+                    onClicked: Host.regeneratePin()
+                }
+            }
+
+            Label { text: qsTr("Security code:") }
+            Label {
+                text: Host.fingerprint
+                font.family: "Consolas"
+                ToolTip.visible: fpHover.hovered
+                ToolTip.text: qsTr("The connecting person should see the same code on their screen.")
+                HoverHandler { id: fpHover }
+            }
+        }
+
+        Frame {
+            visible: Host.enabled
+            Layout.fillWidth: true
+
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 8
+
+                Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font.bold: true
+                    text: {
+                        switch (Host.status) {
+                        case Host.Waiting: return qsTr("Waiting for a connection...")
+                        case Host.Authenticating:
+                            return qsTr("%1 is connecting and entering the PIN...")
+                                .arg(Host.viewerName.length ? Host.viewerName : Host.viewerAddress)
+                        case Host.Connected:
+                            return qsTr("Connected: %1 (%2)").arg(Host.viewerName).arg(Host.viewerAddress)
+                        default: return ""
+                        }
+                    }
+                }
+                Label {
+                    visible: Host.status === Host.Connected && Host.encoderName.length > 0
+                    text: qsTr("Encoder: %1").arg(Host.encoderName)
+                    opacity: 0.7
+                }
+                CheckBox {
+                    text: qsTr("Allow mouse and keyboard control")
+                    checked: Host.allowControl
+                    onToggled: Host.allowControl = checked
+                }
+                RowLayout {
+                    visible: Host.status === Host.Connected || Host.status === Host.Authenticating
+                    Button {
+                        text: qsTr("Disconnect")
+                        onClicked: Host.disconnectViewer()
+                    }
+                    Button {
+                        text: qsTr("Send file...")
+                        enabled: Host.transfers.available
+                        onClicked: fileDialog.open()
+                    }
+                }
+            }
+        }
+
+        TransferList {
+            transfers: Host.transfers
+            Layout.fillWidth: true
+        }
+    }
+
+    FileDialog {
+        id: fileDialog
+        title: qsTr("Choose files to send")
+        fileMode: FileDialog.OpenFiles
+        onAccepted: Host.transfers.sendFiles(selectedFiles)
+    }
+}

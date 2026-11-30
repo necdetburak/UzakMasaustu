@@ -19,10 +19,10 @@ if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/importedcontent/CMakeLists.txt")
 endif()
 
 # When ON, the executable carries a manifest that requires administrator
-# rights (needed to control elevated windows on the shared machine).
-# Applied to Release-type builds only so that Debug builds can still be
-# launched/debugged from a non-elevated Qt Creator.
-option(UZM_REQUIRE_ADMIN "Embed a requireAdministrator manifest in release builds" ON)
+# rights (release builds only). Normally not needed: the background service
+# (installed from the UI) runs as SYSTEM and controls elevated windows, UAC
+# and the lock screen. Only useful for portable use without the service.
+option(UZM_REQUIRE_ADMIN "Embed a requireAdministrator manifest in release builds" OFF)
 
 qt_add_executable(appUzakMasaustu
     src/main.cpp
@@ -31,6 +31,7 @@ qt_add_executable(appUzakMasaustu
 set(UZM_SOURCES
     src/SelfTest.h src/SelfTest.cpp
     src/common/Protocol.h
+    src/common/Auth.h src/common/Auth.cpp
     src/common/MessageChannel.h src/common/MessageChannel.cpp
     src/common/FileTransfer.h src/common/FileTransfer.cpp
     src/common/Identity.h src/common/Identity.cpp
@@ -43,7 +44,14 @@ set(UZM_SOURCES
     src/media/H264Decoder.h src/media/H264Decoder.cpp
     src/host/InputInjector.h src/host/InputInjector.cpp
     src/host/StreamWorker.h src/host/StreamWorker.cpp
+    src/host/MediaEndpoint.h
+    src/host/LocalMedia.h src/host/LocalMedia.cpp
+    src/host/HostCore.h src/host/HostCore.cpp
     src/host/HostService.h src/host/HostService.cpp
+    src/service/WinService.h src/service/WinService.cpp
+    src/service/AgentMedia.h src/service/AgentMedia.cpp
+    src/service/Agent.h src/service/Agent.cpp
+    src/service/ServiceHost.h src/service/ServiceHost.cpp
     src/viewer/DecodeWorker.h src/viewer/DecodeWorker.cpp
     src/viewer/ViewerSession.h src/viewer/ViewerSession.cpp
     src/viewer/RemoteView.h src/viewer/RemoteView.cpp
@@ -62,7 +70,7 @@ qt_add_qml_module(appUzakMasaustu
 )
 
 target_include_directories(appUzakMasaustu PRIVATE
-    src src/common src/media src/host src/viewer
+    src src/common src/media src/host src/viewer src/service
 )
 
 # Pixel conversion loops run per frame; keep them optimized even in Debug.
@@ -99,7 +107,7 @@ target_link_libraries(appUzakMasaustu PRIVATE
     d3d11 dxgi
     mfplat mf mfuuid strmiids
     ole32 oleaut32 uuid dxguid
-    crypt32 ncrypt
+    crypt32 ncrypt advapi32 shell32
 )
 
 include(GNUInstallDirs)
@@ -108,3 +116,12 @@ install(TARGETS appUzakMasaustu
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
+
+# `cmake --install <build> --prefix <dir>` produces a self-contained folder
+# (Qt DLLs, QML modules, plugins) that the SYSTEM service can run from.
+qt_generate_deploy_qml_app_script(
+    TARGET appUzakMasaustu
+    OUTPUT_SCRIPT deploy_script
+    NO_TRANSLATIONS
+)
+install(SCRIPT ${deploy_script})

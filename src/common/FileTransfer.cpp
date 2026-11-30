@@ -60,15 +60,27 @@ FileTransfer::~FileTransfer()
 
 void FileTransfer::attach(MessageChannel *channel)
 {
+    QPointer<MessageChannel> guard(channel);
+    attach(Link{[guard](proto::Msg t, const QByteArray &p) {
+                    if (guard)
+                        guard->send(t, p);
+                },
+                [guard] { return guard ? guard->pendingBytes() : qint64(0); }});
+}
+
+void FileTransfer::attach(const Link &link)
+{
     detach();
-    m_channel = channel;
+    m_link = link;
+    m_attached = true;
     emit availableChanged();
 }
 
 void FileTransfer::detach()
 {
-    const bool had = !m_channel.isNull();
-    m_channel = nullptr;
+    const bool had = m_attached;
+    m_attached = false;
+    m_link = {};
     for (auto &item : m_items) {
         if (item->state == Queued || item->state == Running)
             fail(*item, tr("Connection closed"));
@@ -114,7 +126,7 @@ void FileTransfer::sendFiles(const QList<QUrl> &urls)
         item->name = fi.fileName();
         item->path = fi.absoluteFilePath();
         item->size = fi.size();
-        if (!m_channel)
+        if (!m_attached)
             fail(*item, tr("Not connected"));
         m_items.push_back(std::move(item));
     }
@@ -173,7 +185,7 @@ void FileTransfer::markDirty()
 
 void FileTransfer::pump()
 {
-    while (m_channel && m_channel->pendingBytes() < MaxPendingForFiles) {
+    while (m_attached && m_link.pendingBytes() < MaxPendingForFiles) {
         Item *item = currentOutgoing();
         if (!item)
             return;
@@ -184,22 +196,22 @@ void FileTransfer::pump()
                 continue;
             }
             item->state = Running;
-            m_channel->sendPacked(proto::Msg::FileBegin, item->id, item->name, item->size);
+            m_link.send(proto::Msg::FileBegin, proto::pack(item->id, item->name, item->size));
             markDirty();
         }
         const QByteArray chunk = item->file->read(ChunkSize);
         if (!chunk.isEmpty()) {
-            m_channel->sendPacked(proto::Msg::FileChunk, item->id, chunk);
+            m_link.send(proto::Msg::FileChunk, proto::pack(item->id, chunk));
             item->transferred += chunk.size();
             markDirty();
         }
         if (chunk.size() < ChunkSize || item->file->atEnd()) {
             if (item->file->error() != QFileDevice::NoError) {
-                m_channel->sendPacked(proto::Msg::FileAbort, item->id);
+                m_link.send(proto::Msg::FileAbort, proto::pack(item->id));
                 fail(*item, item->file->errorString());
                 continue;
             }
-            m_channel->sendPacked(proto::Msg::FileEnd, item->id);
+            m_link.send(proto::Msg::FileEnd, proto::pack(item->id));
             item->file.reset();
             item->state = Done;
             markDirty();
@@ -269,6 +281,18 @@ bool FileTransfer::handleMessage(proto::Msg type, const QByteArray &payload)
         in >> id;
         if (Item *item = findIncoming(id))
             fail(*item, tr("Cancelled by the other side"));
+        return true;
+    }
+    case proto::Msg::FileReject: {
+        quint32 id;
+        in >> id;
+        for (auto &it : m_items) {
+            if (it->direction == Outgoing && it->id == id && (it->state == Running || it->state == Queued)) {
+                fail(*it, tr("Nobody is signed in on the other computer to receive files"));
+                pump();
+                break;
+            }
+        }
         return true;
     }
     default:

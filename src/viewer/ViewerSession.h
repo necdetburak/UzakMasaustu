@@ -60,6 +60,7 @@ public:
     Q_INVOKABLE void disconnectFromHost();
     Q_INVOKABLE void clearError();
     Q_INVOKABLE void selectMonitor(int index);
+    Q_INVOKABLE void sendCtrlAltDel();
 
     // Input (called by RemoteView)
     void sendMouseMove(quint16 nx, quint16 ny);
@@ -104,6 +105,7 @@ private:
     QString m_fingerprint;
     QByteArray m_fingerprintRaw;
     QByteArray m_nonce;
+    QByteArray m_salt;
     QString m_error;
     QSize m_frameSize;
     QString m_encoderName;

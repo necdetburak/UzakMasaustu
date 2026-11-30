@@ -57,24 +57,47 @@
 <context>
     <name>FileTransfer</name>
     <message>
-        <location filename="../src/common/FileTransfer.cpp" line="74"/>
+        <location filename="../src/common/FileTransfer.cpp" line="86"/>
         <source>Connection closed</source>
         <translation>Bağlantı kapandı</translation>
     </message>
     <message>
-        <location filename="../src/common/FileTransfer.cpp" line="118"/>
+        <location filename="../src/common/FileTransfer.cpp" line="130"/>
         <source>Not connected</source>
         <translation>Bağlı değil</translation>
     </message>
     <message>
-        <location filename="../src/common/FileTransfer.cpp" line="223"/>
+        <location filename="../src/common/FileTransfer.cpp" line="235"/>
         <source>Interrupted</source>
         <translation>Yarıda kesildi</translation>
     </message>
     <message>
-        <location filename="../src/common/FileTransfer.cpp" line="271"/>
+        <location filename="../src/common/FileTransfer.cpp" line="283"/>
         <source>Cancelled by the other side</source>
         <translation>Karşı taraf iptal etti</translation>
+    </message>
+    <message>
+        <location filename="../src/common/FileTransfer.cpp" line="291"/>
+        <source>Nobody is signed in on the other computer to receive files</source>
+        <translation>Diğer bilgisayarda dosyayı alacak oturum açmış kimse yok</translation>
+    </message>
+</context>
+<context>
+    <name>HostCore</name>
+    <message>
+        <location filename="../src/host/HostCore.cpp" line="49"/>
+        <source>Screen capture: %1</source>
+        <translation>Ekran yakalama: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/host/HostCore.cpp" line="175"/>
+        <source>Could not create the security certificate: %1</source>
+        <translation>Güvenlik sertifikası oluşturulamadı: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/host/HostCore.cpp" line="200"/>
+        <source>Could not open a network port: %1</source>
+        <translation>Ağ portu açılamadı: %1</translation>
     </message>
 </context>
 <context>
@@ -90,82 +113,157 @@
         <translation>Uzak bağlantılara izin ver</translation>
     </message>
     <message>
-        <location filename="../qml/HostPanel.qml" line="31"/>
+        <location filename="../qml/HostPanel.qml" line="34"/>
         <source>Turn this on to let another computer view and control this screen.</source>
         <translation>Başka bir bilgisayarın bu ekranı görmesine ve kontrol etmesine izin vermek için açın.</translation>
     </message>
     <message>
-        <location filename="../qml/HostPanel.qml" line="44"/>
+        <location filename="../qml/HostPanel.qml" line="47"/>
         <source>Computer name:</source>
         <translation>Bilgisayar adı:</translation>
     </message>
     <message>
-        <location filename="../qml/HostPanel.qml" line="47"/>
+        <location filename="../qml/HostPanel.qml" line="50"/>
         <source>Address:</source>
         <translation>Adres:</translation>
     </message>
     <message>
-        <location filename="../qml/HostPanel.qml" line="51"/>
+        <location filename="../qml/HostPanel.qml" line="54"/>
         <source>No network connection</source>
         <translation>Ağ bağlantısı yok</translation>
     </message>
     <message>
-        <location filename="../qml/HostPanel.qml" line="56"/>
+        <location filename="../qml/HostPanel.qml" line="59"/>
         <source>PIN:</source>
         <translation>PIN:</translation>
     </message>
     <message>
-        <location filename="../qml/HostPanel.qml" line="68"/>
+        <location filename="../qml/HostPanel.qml" line="71"/>
         <source>Generate a new PIN</source>
         <translation>Yeni PIN oluştur</translation>
     </message>
     <message>
-        <location filename="../qml/HostPanel.qml" line="73"/>
+        <location filename="../qml/HostPanel.qml" line="76"/>
         <source>Security code:</source>
         <translation>Güvenlik kodu:</translation>
     </message>
     <message>
-        <location filename="../qml/HostPanel.qml" line="78"/>
+        <location filename="../qml/HostPanel.qml" line="81"/>
         <source>The connecting person should see the same code on their screen.</source>
         <translation>Bağlanan kişi kendi ekranında aynı kodu görmelidir.</translation>
     </message>
     <message>
-        <location filename="../qml/HostPanel.qml" line="97"/>
+        <location filename="../qml/HostPanel.qml" line="100"/>
         <source>Waiting for a connection...</source>
         <translation>Bağlantı bekleniyor...</translation>
     </message>
     <message>
-        <location filename="../qml/HostPanel.qml" line="99"/>
+        <location filename="../qml/HostPanel.qml" line="102"/>
         <source>%1 is connecting and entering the PIN...</source>
         <translation>%1 bağlanıyor ve PIN giriyor...</translation>
     </message>
     <message>
-        <location filename="../qml/HostPanel.qml" line="102"/>
+        <location filename="../qml/HostPanel.qml" line="105"/>
         <source>Connected: %1 (%2)</source>
         <translation>Bağlı: %1 (%2)</translation>
     </message>
     <message>
-        <location filename="../qml/HostPanel.qml" line="109"/>
+        <location filename="../qml/HostPanel.qml" line="112"/>
         <source>Encoder: %1</source>
         <translation>Kodlayıcı: %1</translation>
     </message>
     <message>
-        <location filename="../qml/HostPanel.qml" line="113"/>
+        <location filename="../qml/HostPanel.qml" line="116"/>
         <source>Allow mouse and keyboard control</source>
         <translation>Fare ve klavye kontrolüne izin ver</translation>
     </message>
     <message>
-        <location filename="../qml/HostPanel.qml" line="120"/>
+        <location filename="../qml/HostPanel.qml" line="126"/>
         <source>Disconnect</source>
         <translation>Bağlantıyı kes</translation>
     </message>
     <message>
-        <location filename="../qml/HostPanel.qml" line="124"/>
+        <location filename="../qml/HostPanel.qml" line="130"/>
         <source>Send file...</source>
         <translation>Dosya gönder...</translation>
     </message>
     <message>
-        <location filename="../qml/HostPanel.qml" line="140"/>
+        <location filename="../qml/HostPanel.qml" line="145"/>
+        <source>Security</source>
+        <translation>Güvenlik</translation>
+    </message>
+    <message>
+        <location filename="../qml/HostPanel.qml" line="151"/>
+        <source>Accept connections only from the local network</source>
+        <translation>Sadece yerel ağdan gelen bağlantıları kabul et</translation>
+    </message>
+    <message>
+        <location filename="../qml/HostPanel.qml" line="158"/>
+        <source>Home/office networks and VPNs such as Tailscale are allowed; connections from the internet are refused.</source>
+        <translation>Ev/ofis ağları ve Tailscale gibi VPN&apos;ler kabul edilir; internetten gelen bağlantılar reddedilir.</translation>
+    </message>
+    <message>
+        <location filename="../qml/HostPanel.qml" line="163"/>
+        <source>Permanent password: set. It works like the PIN, also when nobody is at this computer.</source>
+        <translation>Kalıcı şifre: ayarlı. PIN gibi çalışır, bilgisayarın başında kimse yokken de kullanılabilir.</translation>
+    </message>
+    <message>
+        <location filename="../qml/HostPanel.qml" line="164"/>
+        <source>Permanent password: not set. Set one to connect when nobody can read the PIN (e.g. lock screen).</source>
+        <translation>Kalıcı şifre: ayarlı değil. PIN&apos;i okuyacak kimse yokken (ör. kilit ekranı) bağlanabilmek için bir şifre belirleyin.</translation>
+    </message>
+    <message>
+        <location filename="../qml/HostPanel.qml" line="175"/>
+        <source>New password (at least 8 characters)</source>
+        <translation>Yeni şifre (en az 8 karakter)</translation>
+    </message>
+    <message>
+        <location filename="../qml/HostPanel.qml" line="178"/>
+        <source>Save</source>
+        <translation>Kaydet</translation>
+    </message>
+    <message>
+        <location filename="../qml/HostPanel.qml" line="186"/>
+        <source>Remove</source>
+        <translation>Kaldır</translation>
+    </message>
+    <message>
+        <location filename="../qml/HostPanel.qml" line="194"/>
+        <source>Background service</source>
+        <translation>Arka plan servisi</translation>
+    </message>
+    <message>
+        <location filename="../qml/HostPanel.qml" line="202"/>
+        <source>Running. The UAC prompt, lock/sign-in screen and Ctrl+Alt+Del can be controlled, and connections are accepted even when this window is closed.</source>
+        <translation>Çalışıyor. UAC onay ekranı, kilit/giriş ekranı ve Ctrl+Alt+Del kontrol edilebilir; bu pencere kapalıyken de bağlantı kabul edilir.</translation>
+    </message>
+    <message>
+        <location filename="../qml/HostPanel.qml" line="204"/>
+        <source>Installed but not running.</source>
+        <translation>Kurulu ama çalışmıyor.</translation>
+    </message>
+    <message>
+        <location filename="../qml/HostPanel.qml" line="205"/>
+        <source>Not installed. Install it to control the UAC prompt, the lock/sign-in screen and to send Ctrl+Alt+Del. Requires administrator permission.</source>
+        <translation>Kurulu değil. UAC onay ekranını ve kilit/giriş ekranını kontrol etmek ve Ctrl+Alt+Del gönderebilmek için kurun. Yönetici izni gerekir.</translation>
+    </message>
+    <message>
+        <location filename="../qml/HostPanel.qml" line="209"/>
+        <source>Reinstall service</source>
+        <translation>Servisi yeniden kur</translation>
+    </message>
+    <message>
+        <location filename="../qml/HostPanel.qml" line="209"/>
+        <source>Install service</source>
+        <translation>Servisi kur</translation>
+    </message>
+    <message>
+        <location filename="../qml/HostPanel.qml" line="215"/>
+        <source>Remove service</source>
+        <translation>Servisi kaldır</translation>
+    </message>
+    <message>
+        <location filename="../qml/HostPanel.qml" line="237"/>
         <source>Choose files to send</source>
         <translation>Gönderilecek dosyaları seçin</translation>
     </message>
@@ -173,19 +271,44 @@
 <context>
     <name>HostService</name>
     <message>
-        <location filename="../src/host/HostService.cpp" line="145"/>
-        <source>Could not create the security certificate: %1</source>
-        <translation>Güvenlik sertifikası oluşturulamadı: %1</translation>
+        <location filename="../src/host/HostService.cpp" line="254"/>
+        <source>Installing the service...</source>
+        <translation>Servis kuruluyor...</translation>
     </message>
     <message>
-        <location filename="../src/host/HostService.cpp" line="169"/>
-        <source>Could not open a network port: %1</source>
-        <translation>Ağ portu açılamadı: %1</translation>
+        <location filename="../src/host/HostService.cpp" line="259"/>
+        <source>Removing the service...</source>
+        <translation>Servis kaldırılıyor...</translation>
     </message>
     <message>
-        <location filename="../src/host/HostService.cpp" line="380"/>
-        <source>Screen capture: %1</source>
-        <translation>Ekran yakalama: %1</translation>
+        <location filename="../src/host/HostService.cpp" line="276"/>
+        <source>Administrator permission was not given.</source>
+        <translation>Yönetici izni verilmedi.</translation>
+    </message>
+    <message>
+        <location filename="../src/host/HostService.cpp" line="277"/>
+        <source>Could not start the installer.</source>
+        <translation>Kurulum başlatılamadı.</translation>
+    </message>
+    <message>
+        <location filename="../src/host/HostService.cpp" line="302"/>
+        <source>The service is installed and running.</source>
+        <translation>Servis kuruldu ve çalışıyor.</translation>
+    </message>
+    <message>
+        <location filename="../src/host/HostService.cpp" line="302"/>
+        <source>The service was removed.</source>
+        <translation>Servis kaldırıldı.</translation>
+    </message>
+    <message>
+        <location filename="../src/host/HostService.cpp" line="304"/>
+        <source>Installing the service failed (code %1). Details: %2</source>
+        <translation>Servis kurulamadı (kod %1). Ayrıntılar: %2</translation>
+    </message>
+    <message>
+        <location filename="../src/host/HostService.cpp" line="305"/>
+        <source>Removing the service failed (code %1). Details: %2</source>
+        <translation>Servis kaldırılamadı (kod %1). Ayrıntılar: %2</translation>
     </message>
 </context>
 <context>
@@ -210,13 +333,15 @@
 <context>
     <name>MessageChannel</name>
     <message>
-        <location filename="../src/common/MessageChannel.cpp" line="17"/>
-        <location filename="../src/common/MessageChannel.cpp" line="20"/>
+        <location filename="../src/common/MessageChannel.cpp" line="16"/>
+        <location filename="../src/common/MessageChannel.cpp" line="19"/>
+        <location filename="../src/common/MessageChannel.cpp" line="36"/>
+        <location filename="../src/common/MessageChannel.cpp" line="39"/>
         <source>The connection was closed.</source>
         <translation>Bağlantı kapandı.</translation>
     </message>
     <message>
-        <location filename="../src/common/MessageChannel.cpp" line="103"/>
+        <location filename="../src/common/MessageChannel.cpp" line="158"/>
         <source>Protocol error.</source>
         <translation>Protokol hatası.</translation>
     </message>
@@ -225,13 +350,13 @@
     <name>PinDialog</name>
     <message>
         <location filename="../qml/PinDialog.qml" line="9"/>
-        <source>Enter PIN</source>
-        <translation>PIN girin</translation>
+        <source>Enter PIN or password</source>
+        <translation>PIN veya şifre girin</translation>
     </message>
     <message>
         <location filename="../qml/PinDialog.qml" line="39"/>
-        <source>Enter the PIN shown on &lt;b&gt;%1&lt;/b&gt;.</source>
-        <translation>&lt;b&gt;%1&lt;/b&gt; ekranında görünen PIN&apos;i girin.</translation>
+        <source>Enter the PIN shown on &lt;b&gt;%1&lt;/b&gt;, or its permanent password.</source>
+        <translation>&lt;b&gt;%1&lt;/b&gt; ekranında görünen PIN&apos;i veya kalıcı şifresini girin.</translation>
     </message>
     <message>
         <location filename="../qml/PinDialog.qml" line="65"/>
@@ -277,27 +402,32 @@
         <translation>Kontrol</translation>
     </message>
     <message>
-        <location filename="../qml/SessionPage.qml" line="68"/>
+        <location filename="../qml/SessionPage.qml" line="72"/>
+        <source>Sends Ctrl+Alt+Del to the remote computer (needs its background service).</source>
+        <translation>Uzak bilgisayara Ctrl+Alt+Del gönderir (orada arka plan servisi kurulu olmalı).</translation>
+    </message>
+    <message>
+        <location filename="../qml/SessionPage.qml" line="76"/>
         <source>Send file...</source>
         <translation>Dosya gönder...</translation>
     </message>
     <message>
-        <location filename="../qml/SessionPage.qml" line="74"/>
+        <location filename="../qml/SessionPage.qml" line="82"/>
         <source>Exit full screen</source>
         <translation>Tam ekrandan çık</translation>
     </message>
     <message>
-        <location filename="../qml/SessionPage.qml" line="74"/>
+        <location filename="../qml/SessionPage.qml" line="82"/>
         <source>Full screen</source>
         <translation>Tam ekran</translation>
     </message>
     <message>
-        <location filename="../qml/SessionPage.qml" line="79"/>
+        <location filename="../qml/SessionPage.qml" line="87"/>
         <source>Disconnect</source>
         <translation>Bağlantıyı kes</translation>
     </message>
     <message>
-        <location filename="../qml/SessionPage.qml" line="133"/>
+        <location filename="../qml/SessionPage.qml" line="141"/>
         <source>Choose files to send</source>
         <translation>Gönderilecek dosyaları seçin</translation>
     </message>
@@ -358,32 +488,42 @@
         <translation>Uzak bilgisayar sertifika sunmadı.</translation>
     </message>
     <message>
+        <location filename="../src/viewer/ViewerSession.cpp" line="167"/>
+        <source>Wrong PIN or password.</source>
+        <translation>Yanlış PIN veya şifre.</translation>
+    </message>
+    <message>
         <location filename="../src/viewer/ViewerSession.cpp" line="169"/>
-        <source>Wrong PIN.</source>
-        <translation>Yanlış PIN.</translation>
+        <source>The remote computer only accepts connections from its local network.</source>
+        <translation>Uzak bilgisayar sadece kendi yerel ağından gelen bağlantıları kabul ediyor.</translation>
     </message>
     <message>
         <location filename="../src/viewer/ViewerSession.cpp" line="171"/>
+        <source>Too many failed attempts. The remote computer is refusing logins for a while.</source>
+        <translation>Çok fazla hatalı deneme. Uzak bilgisayar bir süre giriş kabul etmeyecek.</translation>
+    </message>
+    <message>
+        <location filename="../src/viewer/ViewerSession.cpp" line="173"/>
         <source>The remote computer already has an active connection.</source>
         <translation>Uzak bilgisayarın zaten etkin bir bağlantısı var.</translation>
     </message>
     <message>
-        <location filename="../src/viewer/ViewerSession.cpp" line="173"/>
+        <location filename="../src/viewer/ViewerSession.cpp" line="175"/>
         <source>Too many wrong attempts. The remote computer generated a new PIN.</source>
         <translation>Çok fazla hatalı deneme. Uzak bilgisayar yeni bir PIN oluşturdu.</translation>
     </message>
     <message>
-        <location filename="../src/viewer/ViewerSession.cpp" line="175"/>
+        <location filename="../src/viewer/ViewerSession.cpp" line="177"/>
         <source>The remote computer runs an incompatible version.</source>
         <translation>Uzak bilgisayar uyumsuz bir sürüm çalıştırıyor.</translation>
     </message>
     <message>
-        <location filename="../src/viewer/ViewerSession.cpp" line="176"/>
+        <location filename="../src/viewer/ViewerSession.cpp" line="178"/>
         <source>Connection refused.</source>
         <translation>Bağlantı reddedildi.</translation>
     </message>
     <message>
-        <location filename="../src/viewer/ViewerSession.cpp" line="292"/>
+        <location filename="../src/viewer/ViewerSession.cpp" line="294"/>
         <source>The connection was closed by the remote computer.</source>
         <translation>Bağlantı uzak bilgisayar tarafından kapatıldı.</translation>
     </message>

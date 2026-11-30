@@ -15,7 +15,10 @@ GroupBox {
         Switch {
             text: qsTr("Allow remote connections")
             checked: Host.enabled
-            onToggled: Host.enabled = checked
+            onToggled: {
+                Host.enabled = checked
+                checked = Qt.binding(() => Host.enabled)
+            }
         }
 
         Label {
@@ -112,7 +115,10 @@ GroupBox {
                 CheckBox {
                     text: qsTr("Allow mouse and keyboard control")
                     checked: Host.allowControl
-                    onToggled: Host.allowControl = checked
+                    onToggled: {
+                        Host.allowControl = checked
+                        checked = Qt.binding(() => Host.allowControl)
+                    }
                 }
                 RowLayout {
                     visible: Host.status === Host.Connected || Host.status === Host.Authenticating
@@ -131,6 +137,97 @@ GroupBox {
 
         TransferList {
             transfers: Host.transfers
+            Layout.fillWidth: true
+        }
+
+        // --- Security -------------------------------------------------------
+        Label {
+            text: qsTr("Security")
+            font.bold: true
+            Layout.topMargin: 8
+        }
+
+        CheckBox {
+            text: qsTr("Accept connections only from the local network")
+            checked: Host.lanOnly
+            onToggled: {
+                Host.lanOnly = checked
+                checked = Qt.binding(() => Host.lanOnly)
+            }
+            ToolTip.visible: hovered
+            ToolTip.text: qsTr("Home/office networks and VPNs such as Tailscale are allowed; connections from the internet are refused.")
+        }
+
+        Label {
+            text: Host.hasPassword
+                  ? qsTr("Permanent password: set. It works like the PIN, also when nobody is at this computer.")
+                  : qsTr("Permanent password: not set. Set one to connect when nobody can read the PIN (e.g. lock screen).")
+            wrapMode: Text.Wrap
+            opacity: 0.8
+            Layout.fillWidth: true
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            TextField {
+                id: passwordField
+                Layout.fillWidth: true
+                echoMode: TextInput.Password
+                placeholderText: qsTr("New password (at least 8 characters)")
+            }
+            Button {
+                text: qsTr("Save")
+                enabled: passwordField.text.length >= 8
+                onClicked: {
+                    Host.setPassword(passwordField.text)
+                    passwordField.text = ""
+                }
+            }
+            Button {
+                text: qsTr("Remove")
+                visible: Host.hasPassword
+                onClicked: Host.clearPassword()
+            }
+        }
+
+        // --- Background service ---------------------------------------------
+        Label {
+            text: qsTr("Background service")
+            font.bold: true
+            Layout.topMargin: 8
+        }
+        Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: Host.serviceMode
+                  ? qsTr("Running. The UAC prompt, lock/sign-in screen and Ctrl+Alt+Del can be controlled, and connections are accepted even when this window is closed.")
+                  : Host.serviceInstalled
+                    ? qsTr("Installed but not running.")
+                    : qsTr("Not installed. Install it to control the UAC prompt, the lock/sign-in screen and to send Ctrl+Alt+Del. Requires administrator permission.")
+        }
+        RowLayout {
+            Button {
+                text: Host.serviceInstalled ? qsTr("Reinstall service") : qsTr("Install service")
+                enabled: !Host.serviceBusy
+                onClicked: Host.installService()
+            }
+            Button {
+                visible: Host.serviceInstalled
+                text: qsTr("Remove service")
+                enabled: !Host.serviceBusy
+                onClicked: Host.uninstallService()
+            }
+            BusyIndicator {
+                running: Host.serviceBusy
+                visible: running
+                implicitWidth: 28
+                implicitHeight: 28
+            }
+        }
+        Label {
+            visible: Host.serviceMessage.length > 0
+            text: Host.serviceMessage
+            wrapMode: Text.Wrap
+            opacity: 0.8
             Layout.fillWidth: true
         }
     }

@@ -1,9 +1,9 @@
 #include "ViewerSession.h"
 #include "DecodeWorker.h"
+#include "Auth.h"
 #include "Identity.h"
 #include "MessageChannel.h"
 
-#include <QMessageAuthenticationCode>
 #include <QSslConfiguration>
 #include <QSslSocket>
 #include <QSysInfo>
@@ -153,12 +153,10 @@ void ViewerSession::submitPin(const QString &pin)
 {
     if (m_state != AwaitingPin || !m_channel || m_nonce.isEmpty())
         return;
-    QString digits = pin;
-    digits.remove(QLatin1Char(' '));
-    const QByteArray mac = QMessageAuthenticationCode::hash(m_nonce + m_fingerprintRaw, digits.toUtf8(),
-                                                            QCryptographicHash::Sha256);
+    const QByteArray key = auth::deriveKey(pin, m_salt);
+    const QByteArray proof = auth::proof(key, m_nonce, m_fingerprintRaw);
     m_nonce.clear();
-    m_channel->sendPacked(proto::Msg::AuthResponse, mac);
+    m_channel->sendPacked(proto::Msg::AuthResponse, proof);
     setError({});
     setState(Authenticating);
 }
@@ -166,7 +164,11 @@ void ViewerSession::submitPin(const QString &pin)
 QString ViewerSession::reasonText(const QString &code) const
 {
     if (code == QLatin1String(proto::ReasonWrongPin))
-        return tr("Wrong PIN.");
+        return tr("Wrong PIN or password.");
+    if (code == QLatin1String(proto::ReasonLanOnly))
+        return tr("The remote computer only accepts connections from its local network.");
+    if (code == QLatin1String(proto::ReasonLocked))
+        return tr("Too many failed attempts. The remote computer is refusing logins for a while.");
     if (code == QLatin1String(proto::ReasonBusy))
         return tr("The remote computer already has an active connection.");
     if (code == QLatin1String(proto::ReasonTooManyAttempts))
@@ -184,7 +186,7 @@ void ViewerSession::onMessage(proto::Msg type, const QByteArray &payload)
     switch (type) {
     case proto::Msg::Challenge: {
         QString name;
-        in >> m_nonce >> name;
+        in >> m_nonce >> name >> m_salt;
         if (!name.isEmpty()) {
             m_hostName = name.left(64);
             emit hostChanged();
@@ -351,6 +353,12 @@ void ViewerSession::sendWheel(qint16 dx, qint16 dy)
 {
     if (m_channel && m_state == Connected)
         m_channel->sendPacked(proto::Msg::MouseWheel, dx, dy);
+}
+
+void ViewerSession::sendCtrlAltDel()
+{
+    if (m_channel && m_state == Connected)
+        m_channel->send(proto::Msg::SecureAttention);
 }
 
 void ViewerSession::sendKey(quint32 virtualKey, quint32 scanCode, bool down)

@@ -17,8 +17,8 @@ public:
     void requestKeyFrame() { m_forceKey = true; }
     // Switches capture to another monitor (index from monitorsChanged()).
     void selectMonitor(int index) { m_monitor = index; }
-    // Bytes still queued on the socket; encoding pauses while this is high.
-    void setBacklog(qint64 bytes) { m_backlog = bytes; }
+    // While congested (network backlog too high) encoding pauses.
+    void setCongested(bool congested) { m_congested = congested; }
 
 signals:
     // Each entry: {x, y, width, height, primary}.
@@ -34,5 +34,5 @@ private:
     std::atomic_bool m_stop{false};
     std::atomic_bool m_forceKey{false};
     std::atomic_int m_monitor{0};
-    std::atomic<qint64> m_backlog{0};
+    std::atomic_bool m_congested{false};
 };

@@ -65,6 +65,14 @@ Page {
                 focusPolicy: Qt.NoFocus
             }
             ToolButton {
+                text: "Ctrl+Alt+Del"
+                focusPolicy: Qt.NoFocus
+                enabled: controlBox.checked
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Sends Ctrl+Alt+Del to the remote computer (needs its background service).")
+                onClicked: Viewer.sendCtrlAltDel()
+            }
+            ToolButton {
                 text: qsTr("Send file...")
                 focusPolicy: Qt.NoFocus
                 enabled: Viewer.transfers.available

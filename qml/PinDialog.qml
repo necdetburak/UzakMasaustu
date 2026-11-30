@@ -6,7 +6,7 @@ import UzakMasaustu
 Dialog {
     id: dialog
     modal: true
-    title: qsTr("Enter PIN")
+    title: qsTr("Enter PIN or password")
     closePolicy: Popup.CloseOnEscape
     standardButtons: Dialog.Ok | Dialog.Cancel
     width: 420
@@ -36,7 +36,7 @@ Dialog {
         spacing: 10
 
         Label {
-            text: qsTr("Enter the PIN shown on <b>%1</b>.").arg(Viewer.hostName)
+            text: qsTr("Enter the PIN shown on <b>%1</b>, or its permanent password.").arg(Viewer.hostName)
             textFormat: Text.StyledText
             wrapMode: Text.Wrap
             Layout.fillWidth: true
@@ -46,10 +46,10 @@ Dialog {
             id: pinField
             Layout.fillWidth: true
             placeholderText: "123 456"
+            // PINs stay readable; anything else is treated as a password.
+            echoMode: /^[0-9 ]*$/.test(text) ? TextInput.Normal : TextInput.Password
             font.pixelSize: 22
             font.family: "Consolas"
-            inputMethodHints: Qt.ImhDigitsOnly
-            validator: RegularExpressionValidator { regularExpression: /[0-9 ]{0,12}/ }
             onAccepted: dialog.accept()
         }
 

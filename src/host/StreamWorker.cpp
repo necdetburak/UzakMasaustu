@@ -14,7 +14,6 @@
 namespace {
 constexpr int Fps = 30;
 constexpr int FrameIntervalMs = 1000 / Fps;
-constexpr qint64 MaxBacklogBytes = 1024 * 1024;
 
 int bitrateFor(int w, int h)
 {
@@ -138,7 +137,7 @@ void StreamWorker::run()
             }
             if (!haveFrame || !dirty)
                 continue;
-            if (clock.elapsed() - lastEncodeMs < FrameIntervalMs || m_backlog > MaxBacklogBytes)
+            if (clock.elapsed() - lastEncodeMs < FrameIntervalMs || m_congested)
                 continue;
 
             const int w = capturer.width();

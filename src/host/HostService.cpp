@@ -1,59 +1,58 @@
 #include "HostService.h"
-#include "Discovery.h"
-#include "Identity.h"
+#include "HostCore.h"
+#include "LocalMedia.h"
 #include "MessageChannel.h"
-#include "StreamWorker.h"
+#include "WinService.h"
 
-#include <QMessageAuthenticationCode>
+#include <QCoreApplication>
+#include <QDir>
+#include <QLocalSocket>
 #include <QNetworkInterface>
-#include <QRandomGenerator>
-#include <QSslConfiguration>
-#include <QSslServer>
-#include <QSslSocket>
 #include <QSysInfo>
 
-namespace {
-constexpr int MaxFailuresBeforeNewPin = 5;
-constexpr int AuthTimeoutMs = 120'000;
+#include <windows.h>
+#include <shellapi.h>
 
-QByteArray randomBytes(int n)
-{
-    QByteArray b(n, Qt::Uninitialized);
-    QRandomGenerator::system()->fillRange(reinterpret_cast<quint32 *>(b.data()), n / 4);
-    return b;
+namespace {
+constexpr int ModeCheckIntervalMs = 3000;
 }
-} // namespace
 
 HostService::HostService(QObject *parent)
     : QObject(parent)
-    , m_announcer(new DiscoveryAnnouncer(this))
     , m_transfers(new FileTransfer(this))
 {
-    m_authTimer.setSingleShot(true);
-    m_authTimer.setInterval(AuthTimeoutMs);
-    connect(&m_authTimer, &QTimer::timeout, this, [this] {
-        if (m_status == Authenticating && m_channel)
-            m_channel->close();
-    });
-    regeneratePin();
+    m_settings.beginGroup(QStringLiteral("host"));
+    m_modeTimer.setInterval(ModeCheckIntervalMs);
+    connect(&m_modeTimer, &QTimer::timeout, this, &HostService::refreshMode);
+    m_modeTimer.start();
+    m_serviceTimer.setInterval(300);
+    connect(&m_serviceTimer, &QTimer::timeout, this, &HostService::pollElevated);
+    refreshMode();
 }
 
 HostService::~HostService()
 {
-    stopStreaming();
-    if (m_channel)
-        m_channel->disconnect(this);
+    if (m_control)
+        m_control->disconnect(this);
+    leaveLocalMode();
+    if (m_serviceProcess)
+        CloseHandle(m_serviceProcess);
 }
 
-QString HostService::pin() const
-{
-    return m_pin.left(3) + QLatin1Char(' ') + m_pin.mid(3);
-}
+// --- state accessors -------------------------------------------------------
 
-int HostService::port() const
-{
-    return m_server && m_server->isListening() ? m_server->serverPort() : 0;
-}
+bool HostService::enabled() const { return value("enabled").toBool(); }
+HostService::Status HostService::status() const { return Status(value("status").toInt()); }
+QString HostService::pin() const { return value("pin").toString(); }
+int HostService::port() const { return value("port").toInt(); }
+QString HostService::fingerprint() const { return value("fingerprint").toString(); }
+QString HostService::viewerName() const { return value("viewerName").toString(); }
+QString HostService::viewerAddress() const { return value("viewerAddress").toString(); }
+bool HostService::allowControl() const { return value("allowControl").toBool(); }
+bool HostService::lanOnly() const { return value("lanOnly").toBool(); }
+bool HostService::hasPassword() const { return value("hasPassword").toBool(); }
+QString HostService::encoderName() const { return value("encoderName").toString(); }
+QString HostService::errorString() const { return value("error").toString(); }
 
 QString HostService::hostName() const
 {
@@ -78,325 +77,234 @@ QStringList HostService::addresses() const
     return list;
 }
 
-QString HostService::viewerAddress() const
-{
-    return m_channel ? m_channel->peerAddress() : QString();
-}
+// --- commands ----------------------------------------------------------------
 
-void HostService::setAllowControl(bool allow)
+void HostService::sendControl(proto::Msg type, const QByteArray &payload)
 {
-    if (allow == m_allowControl)
-        return;
-    m_allowControl = allow;
-    if (!allow)
-        m_input.releaseAll();
-    emit allowControlChanged();
-}
-
-void HostService::setStatus(Status s)
-{
-    if (s == m_status)
-        return;
-    const bool wasEnabled = enabled();
-    m_status = s;
-    emit statusChanged();
-    if (wasEnabled != enabled())
-        emit enabledChanged();
-}
-
-void HostService::setError(const QString &e)
-{
-    if (e == m_error)
-        return;
-    m_error = e;
-    emit errorStringChanged();
-}
-
-void HostService::regeneratePin()
-{
-    m_pin = QStringLiteral("%1").arg(QRandomGenerator::system()->bounded(1'000'000), 6, 10, QLatin1Char('0'));
-    m_failedTotal = 0;
-    emit pinChanged();
+    if (m_control)
+        m_control->send(type, payload);
 }
 
 void HostService::setEnabled(bool on)
 {
-    if (on == enabled())
-        return;
-
-    if (!on) {
-        m_announcer->stop();
-        if (m_channel)
-            m_channel->close();
-        onChannelClosed();
-        if (m_server) {
-            m_server->close();
-            m_server->deleteLater();
-            m_server = nullptr;
-        }
-        setError({});
-        setStatus(Off);
-        return;
-    }
-
-    if (m_cert.isNull()) {
-        QString err;
-        if (!Identity::load(&m_cert, &m_key, &err)) {
-            setError(tr("Could not create the security certificate: %1").arg(err));
-            return;
-        }
-        m_fingerprint = Identity::fingerprintText(m_cert);
-    }
-
-    m_server = new QSslServer(this);
-    QSslConfiguration conf = QSslConfiguration::defaultConfiguration();
-    conf.setLocalCertificate(m_cert);
-    conf.setPrivateKey(m_key);
-    conf.setProtocol(QSsl::TlsV1_2OrLater);
-    conf.setPeerVerifyMode(QSslSocket::VerifyNone);
-    m_server->setSslConfiguration(conf);
-    m_server->setHandshakeTimeout(10'000);
-    connect(m_server, &QSslServer::pendingConnectionAvailable, this, &HostService::onPendingConnection);
-    connect(m_server, &QSslServer::errorOccurred, this, [this](QSslSocket *s, QAbstractSocket::SocketError) {
-        qWarning("TLS handshake with %s failed: %s", qPrintable(s->peerAddress().toString()),
-                 qPrintable(s->errorString()));
-    });
-
-    bool listening = false;
-    for (quint16 p = proto::DefaultTcpPort; p < proto::DefaultTcpPort + 10 && !listening; ++p)
-        listening = m_server->listen(QHostAddress::Any, p);
-    if (!listening) {
-        setError(tr("Could not open a network port: %1").arg(m_server->errorString()));
-        m_server->deleteLater();
-        m_server = nullptr;
-        return;
-    }
-    setError({});
-    m_announcer->start(hostName(), quint16(m_server->serverPort()), m_fingerprint);
-    setStatus(Waiting);
+    if (m_core)
+        m_core->setEnabled(on);
+    else
+        sendControl(proto::Msg::SetEnabled, proto::pack(on));
 }
 
-void HostService::onPendingConnection()
+void HostService::setAllowControl(bool allow)
 {
-    while (m_server && m_server->hasPendingConnections()) {
-        auto *socket = qobject_cast<QSslSocket *>(m_server->nextPendingConnection());
-        if (!socket)
-            continue;
-        auto *channel = new MessageChannel(socket, this);
-        if (m_channel) {
-            // One viewer at a time.
-            channel->sendPacked(proto::Msg::AuthResult, false, QString::fromLatin1(proto::ReasonBusy));
-            channel->close();
-            channel->deleteLater();
-            continue;
-        }
-        m_channel = channel;
-        m_attemptsOnConnection = 0;
-        m_viewerName.clear();
-        connect(channel, &MessageChannel::messageReceived, this, &HostService::onMessage);
-        connect(channel, &MessageChannel::closed, this, &HostService::onChannelClosed);
-        connect(channel, &MessageChannel::bytesFlushed, this, &HostService::updateBacklog);
-        m_authTimer.start();
-        setStatus(Authenticating);
-    }
+    if (m_core)
+        m_core->setAllowControl(allow);
+    else
+        sendControl(proto::Msg::SetAllowControl, proto::pack(allow));
 }
 
-void HostService::sendChallenge()
+void HostService::setLanOnly(bool lanOnly)
 {
-    if (!m_channel)
-        return;
-    m_nonce = randomBytes(32);
-    m_channel->sendPacked(proto::Msg::Challenge, m_nonce, hostName());
+    if (m_core)
+        m_core->setLanOnly(lanOnly);
+    else
+        sendControl(proto::Msg::SetLanOnly, proto::pack(lanOnly));
 }
 
-void HostService::onMessage(proto::Msg type, const QByteArray &payload)
+void HostService::setPassword(const QString &password)
 {
-    QDataStream in(payload);
-    proto::prepare(in);
-
-    if (m_status == Authenticating) {
-        if (type == proto::Msg::Hello) {
-            quint32 version = 0;
-            QString name;
-            in >> version >> name;
-            if (version != proto::Version) {
-                m_channel->sendPacked(proto::Msg::AuthResult, false, QString::fromLatin1(proto::ReasonVersion));
-                m_channel->close();
-                return;
-            }
-            m_viewerName = name.left(64);
-            emit statusChanged();
-            sendChallenge();
-        } else if (type == proto::Msg::AuthResponse && !m_nonce.isEmpty()) {
-            QByteArray response;
-            in >> response;
-            const QByteArray expected = QMessageAuthenticationCode::hash(
-                m_nonce + Identity::fingerprint(m_cert), m_pin.toUtf8(), QCryptographicHash::Sha256);
-            m_nonce.clear(); // one response per challenge
-            // Constant-time comparison.
-            bool ok = response.size() == expected.size();
-            int diff = 0;
-            for (qsizetype i = 0; ok && i < expected.size(); ++i)
-                diff |= response.at(i) ^ expected.at(i);
-            ok = ok && diff == 0;
-
-            if (ok) {
-                m_authTimer.stop();
-                m_channel->sendPacked(proto::Msg::AuthResult, true, QString());
-                m_transfers->attach(m_channel);
-                setStatus(Connected);
-                startStreaming();
-                return;
-            }
-
-            ++m_attemptsOnConnection;
-            ++m_failedTotal;
-            if (m_failedTotal >= MaxFailuresBeforeNewPin) {
-                regeneratePin();
-                m_channel->sendPacked(proto::Msg::AuthResult, false,
-                                      QString::fromLatin1(proto::ReasonTooManyAttempts));
-                m_channel->close();
-                return;
-            }
-            m_channel->sendPacked(proto::Msg::AuthResult, false, QString::fromLatin1(proto::ReasonWrongPin));
-            if (m_attemptsOnConnection >= proto::MaxPinAttemptsPerConnection) {
-                m_channel->close();
-                return;
-            }
-            // Slow down guessing.
-            QTimer::singleShot(1000 * m_attemptsOnConnection, this, [this] {
-                if (m_status == Authenticating)
-                    sendChallenge();
-            });
-        }
-        return;
-    }
-
-    if (m_status != Connected)
-        return;
-
-    if (m_transfers->handleMessage(type, payload))
-        return;
-
-    switch (type) {
-    case proto::Msg::RequestKeyFrame:
-        if (m_worker)
-            m_worker->requestKeyFrame();
-        break;
-    case proto::Msg::SelectMonitor: {
-        qint32 index = 0;
-        in >> index;
-        if (m_worker && in.status() == QDataStream::Ok && index >= 0 && index < 16)
-            m_worker->selectMonitor(index);
-        break;
-    }
-    case proto::Msg::MouseMove: {
-        quint16 x, y;
-        in >> x >> y;
-        if (m_allowControl && in.status() == QDataStream::Ok)
-            m_input.mouseMove(x, y);
-        break;
-    }
-    case proto::Msg::MouseButton: {
-        quint8 b;
-        bool down;
-        in >> b >> down;
-        if (m_allowControl && in.status() == QDataStream::Ok)
-            m_input.mouseButton(b, down);
-        break;
-    }
-    case proto::Msg::MouseWheel: {
-        qint16 dx, dy;
-        in >> dx >> dy;
-        if (m_allowControl && in.status() == QDataStream::Ok)
-            m_input.wheel(dx, dy);
-        break;
-    }
-    case proto::Msg::Key: {
-        quint32 vk, scan;
-        bool down;
-        in >> vk >> scan >> down;
-        if (m_allowControl && in.status() == QDataStream::Ok)
-            m_input.key(vk, scan, down);
-        break;
-    }
-    default:
-        break;
-    }
+    if (m_core)
+        m_core->setPassword(password);
+    else
+        sendControl(proto::Msg::SetPassword, proto::pack(password));
 }
 
-void HostService::onChannelClosed()
+void HostService::regeneratePin()
 {
-    m_authTimer.stop();
-    stopStreaming();
-    m_input.releaseAll();
-    m_transfers->detach();
-    if (m_channel) {
-        m_channel->disconnect(this);
-        m_channel->deleteLater();
-        m_channel = nullptr;
-    }
-    m_viewerName.clear();
-    m_nonce.clear();
-    if (m_encoderName.size()) {
-        m_encoderName.clear();
-        emit encoderNameChanged();
-    }
-    if (m_status == Authenticating || m_status == Connected)
-        setStatus(Waiting);
+    if (m_core)
+        m_core->regeneratePin();
+    else
+        sendControl(proto::Msg::RegeneratePin);
 }
 
 void HostService::disconnectViewer()
 {
-    if (m_channel)
-        m_channel->close();
+    if (m_core)
+        m_core->disconnectViewer();
+    else
+        sendControl(proto::Msg::DisconnectViewer);
 }
 
-void HostService::startStreaming()
+void HostService::applyState(const QVariantMap &state)
 {
-    stopStreaming();
-    m_worker = new StreamWorker(this);
-    connect(m_worker, &StreamWorker::formatChanged, this,
-            [this](int w, int h, const QString &encoder, const QRect &desktop) {
-                m_input.setTargetRect(desktop);
-                if (m_encoderName != encoder) {
-                    m_encoderName = encoder;
-                    emit encoderNameChanged();
-                }
-                if (m_channel)
-                    m_channel->sendPacked(proto::Msg::VideoFormat, qint32(w), qint32(h), encoder);
-            });
-    connect(m_worker, &StreamWorker::monitorsChanged, this, [this](const QVariantList &monitors, int current) {
-        if (m_channel)
-            m_channel->sendPacked(proto::Msg::MonitorList, monitors, qint32(current));
-    });
-    connect(m_worker, &StreamWorker::packetReady, this, [this](const QByteArray &data, bool key, qint64 ts) {
-        if (!m_channel)
-            return;
-        m_channel->sendPacked(proto::Msg::VideoFrame, quint8(key ? 1 : 0), ts, data);
-        updateBacklog();
-    });
-    connect(m_worker, &StreamWorker::errorOccurred, this, [this](const QString &msg) {
-        setError(tr("Screen capture: %1").arg(msg));
-    });
-    m_worker->start(QThread::HighPriority);
+    const bool wasConnected = status() == Connected;
+    m_state = state;
+    const bool connected = status() == Connected;
+    if (connected != wasConnected) {
+        if (!connected) {
+            m_transfers->detach();
+        } else if (m_core) {
+            m_transfers->attach(FileTransfer::Link{
+                [this](proto::Msg t, const QByteArray &p) {
+                    if (m_core)
+                        m_core->sendToViewer(t, p);
+                },
+                [this] { return m_core ? m_core->viewerPendingBytes() : qint64(0); }});
+        } else if (m_control) {
+            m_transfers->attach(m_control);
+        }
+    }
+    emit changed();
 }
 
-void HostService::stopStreaming()
+// --- mode selection --------------------------------------------------------
+
+void HostService::refreshMode()
 {
-    if (!m_worker)
+    const bool installed = winsvc::isInstalled();
+    if (installed != m_serviceInstalled) {
+        m_serviceInstalled = installed;
+        emit serviceChanged();
+    }
+    if (m_control)
         return;
-    m_worker->disconnect(this);
-    m_worker->stop();
-    delete m_worker;
-    m_worker = nullptr;
+    // Don't yank an active local session away.
+    if (m_core && m_core->status() >= HostCore::Authenticating)
+        return;
+    if (winsvc::isRunning() && connectToService())
+        return;
+    if (!m_core)
+        enterLocalMode();
 }
 
-void HostService::updateBacklog()
+void HostService::enterLocalMode()
 {
-    if (!m_channel)
+    m_localMedia = new LocalMedia(this);
+    m_core = new HostCore(m_localMedia, &m_settings, this);
+    connect(m_core, &HostCore::changed, this, [this] { applyState(m_core->snapshot()); });
+    connect(m_core, &HostCore::fileMessage, m_transfers, &FileTransfer::handleMessage);
+    connect(m_core, &HostCore::viewerFlushed, m_transfers, &FileTransfer::pump);
+    applyState(m_core->snapshot());
+}
+
+void HostService::leaveLocalMode()
+{
+    if (!m_core)
         return;
-    if (m_worker)
-        m_worker->setBacklog(m_channel->pendingBytes());
-    m_transfers->pump();
+    m_core->disconnect(this);
+    m_core->disconnect(m_transfers);
+    delete m_core;
+    m_core = nullptr;
+    delete m_localMedia;
+    m_localMedia = nullptr;
+    m_transfers->detach();
+}
+
+bool HostService::connectToService()
+{
+    unsigned long servicePid = 0;
+    if (!winsvc::isRunning(&servicePid))
+        return false;
+    auto *socket = new QLocalSocket;
+    socket->connectToServer(QString::fromLatin1(proto::ControlPipeName));
+    if (!socket->waitForConnected(1000)) {
+        delete socket;
+        return false;
+    }
+    // Make sure the pipe really belongs to the service, not an impostor
+    // that created the same name first.
+    ULONG serverPid = 0;
+    if (!GetNamedPipeServerProcessId(reinterpret_cast<HANDLE>(socket->socketDescriptor()), &serverPid)
+        || serverPid != servicePid) {
+        qWarning("Control pipe is not owned by the service (pid %lu vs %lu)", serverPid, servicePid);
+        delete socket;
+        return false;
+    }
+
+    leaveLocalMode();
+    m_control = new MessageChannel(socket, this);
+    connect(m_control, &MessageChannel::messageReceived, this, &HostService::onControlMessage);
+    connect(m_control, &MessageChannel::bytesFlushed, m_transfers, &FileTransfer::pump);
+    connect(m_control, &MessageChannel::closed, this, [this] {
+        m_control->deleteLater();
+        m_control = nullptr;
+        m_transfers->detach();
+        emit serviceChanged();
+        refreshMode(); // falls back to local mode
+    });
+    emit serviceChanged();
+    return true;
+}
+
+void HostService::onControlMessage(proto::Msg type, const QByteArray &payload)
+{
+    if (type == proto::Msg::Status) {
+        QDataStream in(payload);
+        proto::prepare(in);
+        QVariantMap state;
+        in >> state;
+        applyState(state);
+        return;
+    }
+    m_transfers->handleMessage(type, payload);
+}
+
+// --- service installation (elevated) -----------------------------------------
+
+void HostService::installService()
+{
+    runElevated(QStringLiteral("--install-service"), tr("Installing the service..."));
+}
+
+void HostService::uninstallService()
+{
+    runElevated(QStringLiteral("--uninstall-service"), tr("Removing the service..."));
+}
+
+void HostService::runElevated(const QString &argument, const QString &busyText)
+{
+    if (m_serviceProcess)
+        return;
+    const std::wstring exe = QDir::toNativeSeparators(QCoreApplication::applicationFilePath()).toStdWString();
+    const std::wstring args = argument.toStdWString();
+    SHELLEXECUTEINFOW sei{};
+    sei.cbSize = sizeof sei;
+    sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
+    sei.lpVerb = L"runas";
+    sei.lpFile = exe.c_str();
+    sei.lpParameters = args.c_str();
+    sei.nShow = SW_HIDE;
+    if (!ShellExecuteExW(&sei) || !sei.hProcess) {
+        m_serviceMessage = GetLastError() == ERROR_CANCELLED ? tr("Administrator permission was not given.")
+                                                             : tr("Could not start the installer.");
+        emit serviceChanged();
+        return;
+    }
+    // Uninstalling stops the service; drop our connection first.
+    if (argument == QLatin1String("--uninstall-service") && m_control)
+        m_control->close();
+    m_pendingAction = argument;
+    m_serviceProcess = sei.hProcess;
+    m_serviceMessage = busyText;
+    m_serviceTimer.start();
+    emit serviceChanged();
+}
+
+void HostService::pollElevated()
+{
+    if (!m_serviceProcess || WaitForSingleObject(m_serviceProcess, 0) == WAIT_TIMEOUT)
+        return;
+    DWORD code = 1;
+    GetExitCodeProcess(m_serviceProcess, &code);
+    CloseHandle(m_serviceProcess);
+    m_serviceProcess = nullptr;
+    m_serviceTimer.stop();
+    const bool install = m_pendingAction == QLatin1String("--install-service");
+    if (code == 0)
+        m_serviceMessage = install ? tr("The service is installed and running.") : tr("The service was removed.");
+    else
+        m_serviceMessage = (install ? tr("Installing the service failed (code %1). Details: %2")
+                                    : tr("Removing the service failed (code %1). Details: %2"))
+                               .arg(code)
+                               .arg(QDir::toNativeSeparators(winsvc::dataDir()));
+    emit serviceChanged();
+    refreshMode();
 }

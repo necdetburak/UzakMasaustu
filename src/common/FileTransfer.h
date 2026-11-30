@@ -9,12 +9,14 @@
 #include <QTimer>
 #include <QUrl>
 #include <QVariantList>
+#include <functional>
 #include <memory>
 
 class MessageChannel;
 class QFile;
 
-// Bidirectional file transfer over an authenticated MessageChannel.
+// Bidirectional file transfer over an authenticated link (a viewer
+// connection, or the background service relaying for the UI).
 // Received files are saved to Downloads/UzakMasaustu.
 class FileTransfer : public QObject
 {
@@ -33,6 +35,11 @@ public:
     explicit FileTransfer(QObject *parent = nullptr);
     ~FileTransfer() override;
 
+    struct Link {
+        std::function<void(proto::Msg, const QByteArray &)> send;
+        std::function<qint64()> pendingBytes;
+    };
+    void attach(const Link &link);
     void attach(MessageChannel *channel);
     void detach();
     // Returns true if the message belonged to file transfer.
@@ -41,7 +48,7 @@ public:
     void pump();
 
     QVariantList items() const;
-    bool available() const { return !m_channel.isNull(); }
+    bool available() const { return m_attached; }
     QString downloadFolder() const;
 
     Q_INVOKABLE void sendFiles(const QList<QUrl> &urls);
@@ -69,7 +76,8 @@ private:
     void fail(Item &item, const QString &error);
     void markDirty();
 
-    QPointer<MessageChannel> m_channel;
+    Link m_link;
+    bool m_attached = false;
     std::vector<std::unique_ptr<Item>> m_items;
     quint32 m_nextId = 1;
     QTimer m_notifyTimer;

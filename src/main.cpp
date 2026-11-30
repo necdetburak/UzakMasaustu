@@ -103,16 +103,18 @@ int main(int argc, char *argv[])
 
     const QStringList args = QCoreApplication::arguments();
     if (const qsizetype i = args.indexOf(QStringLiteral("--selftest")); i >= 0) {
-        // --selftest [agent] [report-path]
-        bool agent = false;
+        // --selftest [agent|service] [report-path]
+        SelfTestMode mode = SelfTestMode::InProcess;
         QString report = QDir::tempPath() + QStringLiteral("/uzm_selftest.txt");
         for (qsizetype k = i + 1; k < args.size(); ++k) {
             if (args.at(k) == QLatin1String("agent"))
-                agent = true;
+                mode = SelfTestMode::Agent;
+            else if (args.at(k) == QLatin1String("service"))
+                mode = SelfTestMode::Service;
             else
                 report = args.at(k);
         }
-        return runSelfTest(report, agent);
+        return runSelfTest(report, mode);
     }
 
     QQmlApplicationEngine engine;

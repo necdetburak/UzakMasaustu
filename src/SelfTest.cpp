@@ -2,6 +2,7 @@
 #include "AgentMedia.h"
 #include "FileTransfer.h"
 #include "HostCore.h"
+#include "HostService.h"
 #include "LocalMedia.h"
 #include "ViewerSession.h"
 
@@ -16,10 +17,31 @@
 #include <QTimer>
 #include <QUrl>
 
+#include <functional>
 #include <memory>
 
-int runSelfTest(const QString &reportPath, bool useAgent)
+namespace {
+// Uniform access to the sharing side for the three test modes.
+struct TestHost {
+    std::function<QVariantMap()> state;
+    std::function<void(bool)> setEnabled;
+    FileTransfer *files = nullptr;
+};
+
+// Waits (running the event loop) until pred() is true or the timeout hits.
+bool waitFor(const std::function<bool()> &pred, int timeoutMs)
 {
+    QElapsedTimer t;
+    t.start();
+    while (!pred() && t.elapsed() < timeoutMs)
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    return pred();
+}
+} // namespace
+
+int runSelfTest(const QString &reportPath, SelfTestMode mode)
+{
+    const bool useAgent = mode == SelfTestMode::Agent;
     QFile reportFile(reportPath);
     if (!reportFile.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
         return 3;
@@ -29,42 +51,65 @@ int runSelfTest(const QString &reportPath, bool useAgent)
         report.flush();
     };
     const QString dir = QFileInfo(reportPath).absolutePath();
+    static const char *const modeNames[] = {"in-process", "agent process", "installed service"};
     log(QStringLiteral("Mode: %1, TLS backend: %2")
-            .arg(useAgent ? QStringLiteral("agent process") : QStringLiteral("in-process"),
-                 QSslSocket::activeBackend()));
+            .arg(QLatin1StringView(modeNames[int(mode)]), QSslSocket::activeBackend()));
 
-    // Host side, wired like HostService's local mode.
+    // Host side. In-process/agent: HostCore wired like HostService's local
+    // mode. Service: the real UI facade talking to the installed service.
     QFile::remove(dir + QStringLiteral("/selftest.ini"));
     QSettings settings(dir + QStringLiteral("/selftest.ini"), QSettings::IniFormat);
     std::unique_ptr<MediaEndpoint> media;
-    if (useAgent)
-        media = std::make_unique<AgentMedia>();
-    else
-        media = std::make_unique<LocalMedia>();
-    HostCore host(media.get(), &settings);
-    FileTransfer hostFiles;
-    QObject::connect(&host, &HostCore::fileMessage, &hostFiles, &FileTransfer::handleMessage);
-    QObject::connect(&host, &HostCore::viewerFlushed, &hostFiles, &FileTransfer::pump);
-    QObject::connect(&host, &HostCore::viewerConnectedChanged, [&](bool connected) {
-        if (connected)
-            hostFiles.attach(FileTransfer::Link{[&](proto::Msg t, const QByteArray &p) { host.sendToViewer(t, p); },
-                                                [&] { return host.viewerPendingBytes(); }});
-        else
-            hostFiles.detach();
-    });
-    QString lastHostError;
-    QObject::connect(&host, &HostCore::changed, [&] {
-        const QString e = host.snapshot().value(QStringLiteral("error")).toString();
-        if (!e.isEmpty() && e != lastHostError)
-            log(QStringLiteral("Host error: %1").arg(e));
-        lastHostError = e;
-    });
-
-    // Second attempt: PIN in-process, permanent password in agent mode.
+    std::unique_ptr<HostCore> core;
+    std::unique_ptr<FileTransfer> coreFiles;
+    std::unique_ptr<HostService> facade;
+    TestHost host;
     const QString password = QStringLiteral("Test password 42");
-    if (useAgent)
-        host.setPassword(password);
-    const QString pin = host.snapshot().value(QStringLiteral("pin")).toString();
+
+    if (mode == SelfTestMode::Service) {
+        facade = std::make_unique<HostService>();
+        if (!facade->serviceMode()) {
+            log(QStringLiteral("FAIL: the service is not running or its control pipe is unreachable"));
+            return 1;
+        }
+        HostService *f = facade.get();
+        host.state = [f] {
+            return QVariantMap{{QStringLiteral("enabled"), f->enabled()},
+                               {QStringLiteral("pin"), f->pin()},
+                               {QStringLiteral("port"), f->port()},
+                               {QStringLiteral("fingerprint"), f->fingerprint()},
+                               {QStringLiteral("error"), f->errorString()}};
+        };
+        host.setEnabled = [f](bool on) { f->setEnabled(on); };
+        host.files = f->transfers();
+        waitFor([f] { return !f->pin().isEmpty(); }, 3000);
+    } else {
+        if (useAgent)
+            media = std::make_unique<AgentMedia>();
+        else
+            media = std::make_unique<LocalMedia>();
+        core = std::make_unique<HostCore>(media.get(), &settings);
+        coreFiles = std::make_unique<FileTransfer>();
+        HostCore *c = core.get();
+        FileTransfer *files = coreFiles.get();
+        QObject::connect(c, &HostCore::fileMessage, files, &FileTransfer::handleMessage);
+        QObject::connect(c, &HostCore::viewerFlushed, files, &FileTransfer::pump);
+        QObject::connect(c, &HostCore::viewerConnectedChanged, files, [c, files](bool connected) {
+            if (connected)
+                files->attach(FileTransfer::Link{[c](proto::Msg t, const QByteArray &p) { c->sendToViewer(t, p); },
+                                                 [c] { return c->viewerPendingBytes(); }});
+            else
+                files->detach();
+        });
+        host.state = [c] { return c->snapshot(); };
+        host.setEnabled = [c](bool on) { c->setEnabled(on); };
+        host.files = files;
+        // Second attempt uses the permanent password in agent mode.
+        if (useAgent)
+            c->setPassword(password);
+    }
+
+    const QString pin = host.state().value(QStringLiteral("pin")).toString();
     const QString wrongPin = QString(pin).replace(0, 1, pin.at(0) == QLatin1Char('1') ? QStringLiteral("2")
                                                                                          : QStringLiteral("1"));
 
@@ -89,7 +134,7 @@ int runSelfTest(const QString &reportPath, bool useAgent)
         if (viewer.state() == ViewerSession::AwaitingPin) {
             ++pinPrompts;
             if (pinPrompts == 1) {
-                const QString hostFp = host.snapshot().value(QStringLiteral("fingerprint")).toString();
+                const QString hostFp = host.state().value(QStringLiteral("fingerprint")).toString();
                 log(QStringLiteral("Fingerprint seen by viewer: %1 (host: %2)").arg(viewer.fingerprint(), hostFp));
                 if (viewer.fingerprint() != hostFp)
                     failure = QStringLiteral("fingerprint mismatch");
@@ -143,11 +188,12 @@ int runSelfTest(const QString &reportPath, bool useAgent)
     });
 
     host.setEnabled(true);
-    if (!host.enabled()) {
-        log(QStringLiteral("FAIL: host could not start"));
+    if (!waitFor([&] { return host.state().value(QStringLiteral("port")).toInt() > 0; }, 5000)) {
+        log(QStringLiteral("FAIL: host could not start: %1").arg(host.state().value(QStringLiteral("error")).toString()));
+        host.setEnabled(false);
         return 1;
     }
-    const int port = host.snapshot().value(QStringLiteral("port")).toInt();
+    const int port = host.state().value(QStringLiteral("port")).toInt();
     log(QStringLiteral("Host listening on port %1, PIN %2").arg(port).arg(pin));
     viewer.connectTo(QStringLiteral("127.0.0.1:%1").arg(port));
 
@@ -168,7 +214,7 @@ int runSelfTest(const QString &reportPath, bool useAgent)
                 .arg(m.value(QStringLiteral("error")).toString()));
         fileOk = m.value(QStringLiteral("state")).toInt() == FileTransfer::Done;
     }
-    for (const QVariant &v : hostFiles.items()) {
+    for (const QVariant &v : host.files->items()) {
         const QVariantMap m = v.toMap();
         const QString path = m.value(QStringLiteral("path")).toString();
         log(QStringLiteral("Host received: state=%1 -> %2").arg(m.value(QStringLiteral("state")).toInt()).arg(path));
@@ -192,5 +238,7 @@ int runSelfTest(const QString &reportPath, bool useAgent)
     log(ok ? QStringLiteral("RESULT: PASS") : QStringLiteral("RESULT: FAIL %1").arg(failure));
     viewer.disconnectFromHost();
     host.setEnabled(false);
+    if (facade) // let the control message reach the service
+        waitFor([&] { return !facade->enabled(); }, 3000);
     return ok ? 0 : 1;
 }

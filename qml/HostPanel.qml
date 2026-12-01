@@ -199,9 +199,9 @@ GroupBox {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: Host.serviceMode
-                  ? qsTr("Running. The UAC prompt, lock/sign-in screen and Ctrl+Alt+Del can be controlled, and connections are accepted even when this window is closed.")
+                  ? qsTr("Running while this app is open. The UAC prompt, lock/sign-in screen and Ctrl+Alt+Del can be controlled. It stops when you quit the app.")
                   : Host.serviceInstalled
-                    ? qsTr("Installed but not running.")
+                    ? qsTr("Installed. Starting...")
                     : qsTr("Not installed. Install it to control the UAC prompt, the lock/sign-in screen and to send Ctrl+Alt+Del. Requires administrator permission.")
         }
         RowLayout {

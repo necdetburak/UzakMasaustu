@@ -15,6 +15,9 @@
 
 namespace {
 constexpr int ModeCheckIntervalMs = 3000;
+constexpr int StartPollIntervalMs = 300;
+constexpr int ServiceStartGraceMs = 8000;
+constexpr int ServiceStartRetryMs = 15000;
 }
 
 HostService::HostService(QObject *parent)
@@ -27,6 +30,7 @@ HostService::HostService(QObject *parent)
     m_modeTimer.start();
     m_serviceTimer.setInterval(300);
     connect(&m_serviceTimer, &QTimer::timeout, this, &HostService::pollElevated);
+    connect(qApp, &QCoreApplication::aboutToQuit, this, &HostService::stopServiceOnExit);
     refreshMode();
 }
 
@@ -169,10 +173,37 @@ void HostService::refreshMode()
     // Don't yank an active local session away.
     if (m_core && m_core->status() >= HostCore::Authenticating)
         return;
-    if (winsvc::isRunning() && connectToService())
+    if (winsvc::isRunning()) {
+        if (connectToService()) {
+            m_modeTimer.setInterval(ModeCheckIntervalMs);
+            return;
+        }
+    } else if (installed && !m_serviceProcess) {
+        // The service runs only while this app is open: start it on demand
+        // (stopped again in stopServiceOnExit()).
+        if (!m_startClock.isValid() || m_startClock.elapsed() > ServiceStartRetryMs) {
+            if (winsvc::start()) {
+                m_startClock.start();
+                m_modeTimer.setInterval(StartPollIntervalMs);
+            }
+        }
+    }
+    // While the service is coming up, don't start sharing in-process.
+    if (m_startClock.isValid() && m_startClock.elapsed() < ServiceStartGraceMs)
         return;
+    m_modeTimer.setInterval(ModeCheckIntervalMs);
     if (!m_core)
         enterLocalMode();
+}
+
+void HostService::stopServiceOnExit()
+{
+    if (m_control) {
+        m_control->disconnect(this);
+        m_control->close();
+    }
+    if (winsvc::isInstalled())
+        winsvc::stop();
 }
 
 void HostService::enterLocalMode()

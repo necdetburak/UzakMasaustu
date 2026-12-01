@@ -69,6 +69,8 @@ int runSelfTest(const QString &reportPath, SelfTestMode mode)
 
     if (mode == SelfTestMode::Service) {
         facade = std::make_unique<HostService>();
+        // The facade starts the on-demand service itself.
+        waitFor([&] { return facade->serviceMode(); }, 10000);
         if (!facade->serviceMode()) {
             log(QStringLiteral("FAIL: the service is not running or its control pipe is unreachable"));
             return 1;

@@ -8,7 +8,7 @@
 ; Output: build\installer\UzakMasaustu-Setup-<version>.exe
 
 #define AppName "Uzak Masaüstü"
-#define AppVersion "0.2.0"
+#define AppVersion "0.2.1"
 #define AppExe "appUzakMasaustu.exe"
 #define DeployDir "..\build\deploy"
 

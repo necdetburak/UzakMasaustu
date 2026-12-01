@@ -303,13 +303,13 @@
     </message>
     <message>
         <location filename="../qml/HostPanel.qml" line="202"/>
-        <source>Running. The UAC prompt, lock/sign-in screen and Ctrl+Alt+Del can be controlled, and connections are accepted even when this window is closed.</source>
-        <translation>Çalışıyor. UAC onay ekranı, kilit/giriş ekranı ve Ctrl+Alt+Del kontrol edilebilir; bu pencere kapalıyken de bağlantı kabul edilir.</translation>
+        <source>Running while this app is open. The UAC prompt, lock/sign-in screen and Ctrl+Alt+Del can be controlled. It stops when you quit the app.</source>
+        <translation>Bu uygulama açıkken çalışır. UAC onay ekranı, kilit/giriş ekranı ve Ctrl+Alt+Del kontrol edilebilir. Uygulamadan çıkınca durur.</translation>
     </message>
     <message>
         <location filename="../qml/HostPanel.qml" line="204"/>
-        <source>Installed but not running.</source>
-        <translation>Kurulu ama çalışmıyor.</translation>
+        <source>Installed. Starting...</source>
+        <translation>Kurulu. Başlatılıyor...</translation>
     </message>
     <message>
         <location filename="../qml/HostPanel.qml" line="205"/>
@@ -340,42 +340,42 @@
 <context>
     <name>HostService</name>
     <message>
-        <location filename="../src/host/HostService.cpp" line="254"/>
+        <location filename="../src/host/HostService.cpp" line="285"/>
         <source>Installing the service...</source>
         <translation>Servis kuruluyor...</translation>
     </message>
     <message>
-        <location filename="../src/host/HostService.cpp" line="259"/>
+        <location filename="../src/host/HostService.cpp" line="290"/>
         <source>Removing the service...</source>
         <translation>Servis kaldırılıyor...</translation>
     </message>
     <message>
-        <location filename="../src/host/HostService.cpp" line="276"/>
+        <location filename="../src/host/HostService.cpp" line="307"/>
         <source>Administrator permission was not given.</source>
         <translation>Yönetici izni verilmedi.</translation>
     </message>
     <message>
-        <location filename="../src/host/HostService.cpp" line="277"/>
+        <location filename="../src/host/HostService.cpp" line="308"/>
         <source>Could not start the installer.</source>
         <translation>Kurulum başlatılamadı.</translation>
     </message>
     <message>
-        <location filename="../src/host/HostService.cpp" line="302"/>
+        <location filename="../src/host/HostService.cpp" line="333"/>
         <source>The service is installed and running.</source>
         <translation>Servis kuruldu ve çalışıyor.</translation>
     </message>
     <message>
-        <location filename="../src/host/HostService.cpp" line="302"/>
+        <location filename="../src/host/HostService.cpp" line="333"/>
         <source>The service was removed.</source>
         <translation>Servis kaldırıldı.</translation>
     </message>
     <message>
-        <location filename="../src/host/HostService.cpp" line="304"/>
+        <location filename="../src/host/HostService.cpp" line="335"/>
         <source>Installing the service failed (code %1). Details: %2</source>
         <translation>Servis kurulamadı (kod %1). Ayrıntılar: %2</translation>
     </message>
     <message>
-        <location filename="../src/host/HostService.cpp" line="305"/>
+        <location filename="../src/host/HostService.cpp" line="336"/>
         <source>Removing the service failed (code %1). Details: %2</source>
         <translation>Servis kaldırılamadı (kod %1). Ayrıntılar: %2</translation>
     </message>

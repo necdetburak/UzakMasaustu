@@ -12,6 +12,11 @@ bool isInstalled();
 // True if the service is running; optionally returns its process id.
 bool isRunning(unsigned long *pid = nullptr);
 
+// Start/stop the installed service. Allowed for signed-in users without
+// elevation (install() grants that). Don't wait for the state change.
+bool start();
+bool stop();
+
 // Both require administrator rights. Return a process exit code.
 int install();
 int uninstall();

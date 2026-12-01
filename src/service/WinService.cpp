@@ -180,6 +180,29 @@ bool isRunning(unsigned long *pid)
     return st.dwCurrentState == SERVICE_RUNNING;
 }
 
+bool start()
+{
+    ScHandle scm(OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT));
+    if (!scm)
+        return false;
+    ScHandle svc(OpenServiceW(scm, proto::ServiceName, SERVICE_START));
+    if (!svc)
+        return false;
+    return StartServiceW(svc, 0, nullptr) || GetLastError() == ERROR_SERVICE_ALREADY_RUNNING;
+}
+
+bool stop()
+{
+    ScHandle scm(OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT));
+    if (!scm)
+        return false;
+    ScHandle svc(OpenServiceW(scm, proto::ServiceName, SERVICE_STOP | SERVICE_QUERY_STATUS));
+    if (!svc)
+        return false;
+    SERVICE_STATUS st{};
+    return ControlService(svc, SERVICE_CONTROL_STOP, &st) || GetLastError() == ERROR_SERVICE_NOT_ACTIVE;
+}
+
 int install()
 {
     const std::wstring exe = QDir::toNativeSeparators(QCoreApplication::applicationFilePath()).toStdWString();
@@ -193,14 +216,14 @@ int install()
     ScHandle svc(OpenServiceW(scm, proto::ServiceName, SERVICE_ALL_ACCESS));
     if (svc) {
         stopService(svc);
-        if (!ChangeServiceConfigW(svc, SERVICE_WIN32_OWN_PROCESS, SERVICE_AUTO_START, SERVICE_ERROR_NORMAL,
+        if (!ChangeServiceConfigW(svc, SERVICE_WIN32_OWN_PROCESS, SERVICE_DEMAND_START, SERVICE_ERROR_NORMAL,
                                   command.c_str(), nullptr, nullptr, nullptr, nullptr, nullptr, DisplayName)) {
             printError("ChangeServiceConfig");
             return 3;
         }
     } else {
         svc.h = CreateServiceW(scm, proto::ServiceName, DisplayName, SERVICE_ALL_ACCESS, SERVICE_WIN32_OWN_PROCESS,
-                               SERVICE_AUTO_START, SERVICE_ERROR_NORMAL, command.c_str(), nullptr, nullptr, nullptr,
+                               SERVICE_DEMAND_START, SERVICE_ERROR_NORMAL, command.c_str(), nullptr, nullptr, nullptr,
                                nullptr, nullptr);
         if (!svc) {
             printError("CreateService");
@@ -222,15 +245,22 @@ int install()
     allowSoftwareSas();
     ensureDataDir();
 
-    if (!StartServiceW(svc, 0, nullptr) && GetLastError() != ERROR_SERVICE_ALREADY_RUNNING) {
-        printError("StartService");
-        return 4;
+    // Started on demand: the desktop app starts it when opened and stops it
+    // when closed. Let signed-in (interactive) users do that without UAC.
+    // SY/BA keep the Windows defaults; IU additionally gets RP (start) and WP (stop).
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    if (ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            L"D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)"
+            L"(A;;CCLCSWRPWPLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)",
+            SDDL_REVISION_1, &sd, nullptr)) {
+        if (!SetServiceObjectSecurity(svc, DACL_SECURITY_INFORMATION, sd))
+            printError("SetServiceObjectSecurity");
+        LocalFree(sd);
     }
-    if (!waitForState(svc, SERVICE_RUNNING, 15000)) {
-        qWarning("The service did not reach the running state. See %s",
-                 qPrintable(dataDir() + QStringLiteral("/service.log")));
-        return 5;
-    }
+    // An upgrade may have left the old instance running (or the SCM may have
+    // restarted it after the installer replaced its files): leave it stopped
+    // until the app is opened.
+    stopService(svc);
     return 0;
 }
 

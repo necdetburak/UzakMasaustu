@@ -3,6 +3,7 @@
 #include "FileTransfer.h"
 #include "Protocol.h"
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QPointer>
 #include <QQmlEngine>
@@ -82,6 +83,9 @@ public:
     Q_INVOKABLE void installService();
     Q_INVOKABLE void uninstallService();
 
+    // The service runs only while the app is open; call on quit.
+    void stopServiceOnExit();
+
 signals:
     void changed();
     void serviceChanged();
@@ -110,6 +114,7 @@ private:
     QPointer<MessageChannel> m_control;
     bool m_serviceInstalled = false;
     QTimer m_modeTimer;
+    QElapsedTimer m_startClock; // since we asked the SCM to start the service
 
     // Elevated --install-service / --uninstall-service in progress
     void *m_serviceProcess = nullptr;

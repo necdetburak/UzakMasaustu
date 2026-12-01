@@ -43,6 +43,14 @@ ServiceHost::~ServiceHost()
         if (c)
             c->disconnect(this);
     }
+    // QObject deletes children in creation order, which would destroy the
+    // media endpoint before the core that still uses it (crash on service
+    // stop, after which the SCM restarted the service). Tear down explicitly:
+    // core first, then media, while m_settings is still alive.
+    delete m_core;
+    m_core = nullptr;
+    delete m_media;
+    m_media = nullptr;
 }
 
 bool ServiceHost::clientInActiveSession(qintptr pipeHandle) const

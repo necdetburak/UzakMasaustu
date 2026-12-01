@@ -45,7 +45,12 @@ HostService::~HostService()
 
 // --- state accessors -------------------------------------------------------
 
-bool HostService::enabled() const { return value("enabled").toBool(); }
+bool HostService::enabled() const
+{
+    if (m_pendingEnabled >= 0)
+        return m_pendingEnabled > 0;
+    return value("enabled").toBool();
+}
 HostService::Status HostService::status() const { return Status(value("status").toInt()); }
 QString HostService::pin() const { return value("pin").toString(); }
 int HostService::port() const { return value("port").toInt(); }
@@ -91,10 +96,30 @@ void HostService::sendControl(proto::Msg type, const QByteArray &payload)
 
 void HostService::setEnabled(bool on)
 {
-    if (m_core)
+    if (m_core) {
         m_core->setEnabled(on);
-    else
+    } else if (m_control) {
         sendControl(proto::Msg::SetEnabled, proto::pack(on));
+    } else {
+        // Neither backend is up yet (the service is still starting):
+        // remember the request and apply it once connected.
+        m_pendingEnabled = on;
+        emit changed();
+    }
+}
+
+void HostService::applyPendingCommands()
+{
+    if (m_pendingEnabled < 0)
+        return;
+    const bool on = m_pendingEnabled > 0;
+    m_pendingEnabled = -1;
+    setEnabled(on);
+}
+
+bool HostService::starting() const
+{
+    return !m_core && !m_control;
 }
 
 void HostService::setAllowControl(bool allow)
@@ -214,6 +239,8 @@ void HostService::enterLocalMode()
     connect(m_core, &HostCore::fileMessage, m_transfers, &FileTransfer::handleMessage);
     connect(m_core, &HostCore::viewerFlushed, m_transfers, &FileTransfer::pump);
     applyState(m_core->snapshot());
+    emit serviceChanged(); // "starting" is over
+    applyPendingCommands();
 }
 
 void HostService::leaveLocalMode()
@@ -262,6 +289,7 @@ bool HostService::connectToService()
         refreshMode(); // falls back to local mode
     });
     emit serviceChanged();
+    applyPendingCommands();
     return true;
 }
 

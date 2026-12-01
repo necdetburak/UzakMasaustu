@@ -23,7 +23,7 @@ void setAppIdentity()
 {
     QCoreApplication::setOrganizationName(QStringLiteral("UzakMasaustu"));
     QCoreApplication::setApplicationName(QStringLiteral("UzakMasaustu"));
-    QCoreApplication::setApplicationVersion(QStringLiteral("0.2.1"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("0.2.2"));
 }
 
 void useSchannel()

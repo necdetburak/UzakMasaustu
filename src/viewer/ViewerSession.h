@@ -89,6 +89,7 @@ private:
     void teardown();
     void requestKeyFrame();
     QString reasonText(const QString &code) const;
+    QString unreachableHint() const;
 
     QPointer<QSslSocket> m_socket; // before the channel exists
     QPointer<MessageChannel> m_channel;

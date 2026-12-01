@@ -69,8 +69,14 @@ int runSelfTest(const QString &reportPath, SelfTestMode mode)
 
     if (mode == SelfTestMode::Service) {
         facade = std::make_unique<HostService>();
-        // The facade starts the on-demand service itself.
+        // Turn sharing on immediately, while the on-demand service is still
+        // starting (regression: this request used to be dropped).
+        facade->setEnabled(true);
         waitFor([&] { return facade->serviceMode(); }, 10000);
+        if (!waitFor([&] { return facade->status() == HostService::Waiting; }, 5000))
+            log(QStringLiteral("FAIL: early enable request was lost (status %1)").arg(int(facade->status())));
+        else
+            log(QStringLiteral("Early enable request applied; listening on port %1").arg(facade->port()));
         if (!facade->serviceMode()) {
             log(QStringLiteral("FAIL: the service is not running or its control pipe is unreachable"));
             return 1;

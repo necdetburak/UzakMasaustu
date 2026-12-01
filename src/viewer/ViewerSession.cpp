@@ -40,7 +40,7 @@ ViewerSession::ViewerSession(QObject *parent)
     m_connectTimer.setInterval(ConnectTimeoutMs);
     connect(&m_connectTimer, &QTimer::timeout, this, [this] {
         if (m_state == Connecting) {
-            setError(tr("Connection timed out."));
+            setError(tr("Connection timed out.") + QLatin1Char(' ') + unreachableHint());
             teardown();
         }
     });
@@ -114,10 +114,16 @@ void ViewerSession::connectTo(const QString &address)
     socket->setSslConfiguration(conf);
     connect(socket, &QSslSocket::sslErrors, socket, [socket](const QList<QSslError> &) { socket->ignoreSslErrors(); });
     connect(socket, &QSslSocket::encrypted, this, &ViewerSession::onEncrypted);
-    connect(socket, &QSslSocket::errorOccurred, this, [this, socket](QAbstractSocket::SocketError) {
+    connect(socket, &QSslSocket::errorOccurred, this, [this, socket](QAbstractSocket::SocketError err) {
         if (m_socket != socket || m_channel)
             return;
-        setError(tr("Could not connect: %1").arg(socket->errorString()));
+        QString msg = tr("Could not connect: %1").arg(socket->errorString());
+        if (err == QAbstractSocket::ConnectionRefusedError || err == QAbstractSocket::SocketTimeoutError
+            || err == QAbstractSocket::NetworkError)
+            msg += QLatin1Char(' ') + unreachableHint();
+        else if (err == QAbstractSocket::HostNotFoundError)
+            msg = tr("Computer \"%1\" was not found on the network. Try its IP address.").arg(m_hostName);
+        setError(msg);
         teardown();
     });
     setState(Connecting);
@@ -365,4 +371,10 @@ void ViewerSession::sendKey(quint32 virtualKey, quint32 scanCode, bool down)
 {
     if (m_channel && m_state == Connected)
         m_channel->sendPacked(proto::Msg::Key, virtualKey, scanCode, down);
+}
+
+QString ViewerSession::unreachableHint() const
+{
+    return tr("Check on the other computer that the app is open (sharing stops when it is closed) and "
+              "\"Allow remote connections\" is on, and use the address shown there.");
 }

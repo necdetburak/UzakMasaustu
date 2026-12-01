@@ -42,6 +42,8 @@ class HostService : public QObject
     Q_PROPERTY(QString errorString READ errorString NOTIFY changed)
     Q_PROPERTY(FileTransfer *transfers READ transfers CONSTANT)
     Q_PROPERTY(bool serviceMode READ serviceMode NOTIFY serviceChanged)
+    // True while neither the service connection nor in-process sharing is up.
+    Q_PROPERTY(bool starting READ starting NOTIFY serviceChanged)
     Q_PROPERTY(bool serviceInstalled READ serviceInstalled NOTIFY serviceChanged)
     Q_PROPERTY(bool serviceBusy READ serviceBusy NOTIFY serviceChanged)
     Q_PROPERTY(QString serviceMessage READ serviceMessage NOTIFY serviceChanged)
@@ -72,6 +74,7 @@ public:
     FileTransfer *transfers() const { return m_transfers; }
 
     bool serviceMode() const { return !m_control.isNull(); }
+    bool starting() const;
     bool serviceInstalled() const { return m_serviceInstalled; }
     bool serviceBusy() const { return m_serviceProcess != nullptr; }
     QString serviceMessage() const { return m_serviceMessage; }
@@ -101,9 +104,11 @@ private:
     void runElevated(const QString &argument, const QString &busyText);
     void pollElevated();
     void sendControl(proto::Msg type, const QByteArray &payload = {});
+    void applyPendingCommands();
 
     QSettings m_settings;
     QVariantMap m_state;
+    int m_pendingEnabled = -1; // -1 none, 0 off, 1 on (requested before a backend was up)
     FileTransfer *m_transfers;
 
     // Local mode

@@ -12,13 +12,35 @@ GroupBox {
         anchors.fill: parent
         spacing: 12
 
-        Switch {
-            text: qsTr("Allow remote connections")
-            checked: Host.enabled
-            onToggled: {
-                Host.enabled = checked
-                checked = Qt.binding(() => Host.enabled)
+        RowLayout {
+            Switch {
+                text: qsTr("Allow remote connections")
+                checked: Host.enabled
+                onToggled: {
+                    Host.enabled = checked
+                    checked = Qt.binding(() => Host.enabled)
+                }
             }
+            BusyIndicator {
+                running: Host.starting
+                visible: running
+                implicitWidth: 24
+                implicitHeight: 24
+            }
+            Label {
+                visible: Host.starting
+                text: qsTr("Starting the service...")
+                opacity: 0.7
+            }
+        }
+
+        Label {
+            visible: Host.enabled
+            text: qsTr("Keep this app open: closing it stops sharing.")
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            font.pixelSize: 12
+            Layout.fillWidth: true
         }
 
         Label {

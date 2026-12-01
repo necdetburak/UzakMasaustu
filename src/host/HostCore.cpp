@@ -52,7 +52,8 @@ HostCore::HostCore(MediaEndpoint *media, QSettings *settings, QObject *parent)
 
 HostCore::~HostCore()
 {
-    m_media->stop();
+    if (m_media)
+        m_media->stop();
     if (m_channel)
         m_channel->disconnect(this);
 }
@@ -400,7 +401,8 @@ void HostCore::updateCongestion()
 void HostCore::onChannelClosed()
 {
     m_authTimer.stop();
-    m_media->stop();
+    if (m_media)
+        m_media->stop();
     if (m_channel) {
         m_channel->disconnect(this);
         m_channel->deleteLater();

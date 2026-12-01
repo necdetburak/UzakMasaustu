@@ -75,7 +75,7 @@ private:
     void updateCongestion();
     bool lockedOut();
 
-    MediaEndpoint *m_media;
+    QPointer<MediaEndpoint> m_media; // owned elsewhere; may die first
     QSettings *m_settings;
     QSslServer *m_server = nullptr;
     DiscoveryAnnouncer *m_announcer;

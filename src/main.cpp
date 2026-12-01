@@ -105,16 +105,19 @@ int main(int argc, char *argv[])
     if (const qsizetype i = args.indexOf(QStringLiteral("--selftest")); i >= 0) {
         // --selftest [agent|service] [report-path]
         SelfTestMode mode = SelfTestMode::InProcess;
+        bool network = false;
         QString report = QDir::tempPath() + QStringLiteral("/uzm_selftest.txt");
         for (qsizetype k = i + 1; k < args.size(); ++k) {
             if (args.at(k) == QLatin1String("agent"))
                 mode = SelfTestMode::Agent;
             else if (args.at(k) == QLatin1String("service"))
                 mode = SelfTestMode::Service;
+            else if (args.at(k) == QLatin1String("network"))
+                network = true;
             else
                 report = args.at(k);
         }
-        return runSelfTest(report, mode);
+        return network ? runNetworkSelfTest(report) : runSelfTest(report, mode);
     }
 
     QQmlApplicationEngine engine;

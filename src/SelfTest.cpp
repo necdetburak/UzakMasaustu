@@ -4,6 +4,7 @@
 #include "HostCore.h"
 #include "HostService.h"
 #include "LocalMedia.h"
+#include "NetworkInfo.h"
 #include "ViewerSession.h"
 
 #include <QCoreApplication>
@@ -241,4 +242,26 @@ int runSelfTest(const QString &reportPath, SelfTestMode mode)
     if (facade) // let the control message reach the service
         waitFor([&] { return !facade->enabled(); }, 3000);
     return ok ? 0 : 1;
+}
+
+int runNetworkSelfTest(const QString &reportPath)
+{
+    QFile reportFile(reportPath);
+    if (!reportFile.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
+        return 3;
+    QTextStream report(&reportFile);
+
+    // Router (UPnP) only; never contacts the internet.
+    NetworkInfo info;
+    waitFor([&] { return info.externalState() != NetworkInfo::Checking; }, 8000);
+    for (const QVariant &v : info.localAddresses()) {
+        const QVariantMap m = v.toMap();
+        report << "Local: " << m.value(QStringLiteral("address")).toString() << " ("
+               << m.value(QStringLiteral("interfaceName")).toString() << ")\n";
+    }
+    static const char *const states[] = {"idle", "checking", "known", "unavailable"};
+    report << "External via router: state=" << states[int(info.externalState())]
+           << " address=" << info.externalAddress() << " cgnat=" << info.behindCgnat() << "\n";
+    report.flush();
+    return info.localAddresses().isEmpty() ? 1 : 0;
 }

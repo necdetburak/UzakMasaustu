@@ -2,6 +2,75 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="tr_TR">
 <context>
+    <name>AddressCard</name>
+    <message>
+        <location filename="../qml/AddressCard.qml" line="23"/>
+        <source>Local IP:</source>
+        <translation>İç IP:</translation>
+    </message>
+    <message>
+        <location filename="../qml/AddressCard.qml" line="32"/>
+        <source>No network connection</source>
+        <translation>Ağ bağlantısı yok</translation>
+    </message>
+    <message>
+        <location filename="../qml/AddressCard.qml" line="53"/>
+        <location filename="../qml/AddressCard.qml" line="104"/>
+        <source>Copy</source>
+        <translation>Kopyala</translation>
+    </message>
+    <message>
+        <location filename="../qml/AddressCard.qml" line="65"/>
+        <source>Refresh</source>
+        <translation>Yenile</translation>
+    </message>
+    <message>
+        <location filename="../qml/AddressCard.qml" line="71"/>
+        <source>External IP:</source>
+        <translation>Dış IP:</translation>
+    </message>
+    <message>
+        <location filename="../qml/AddressCard.qml" line="97"/>
+        <source>(from the router)</source>
+        <translation>(modemden)</translation>
+    </message>
+    <message>
+        <location filename="../qml/AddressCard.qml" line="98"/>
+        <source>(from the internet)</source>
+        <translation>(internetten)</translation>
+    </message>
+    <message>
+        <location filename="../qml/AddressCard.qml" line="109"/>
+        <source>Asking the router...</source>
+        <translation>Modeme soruluyor...</translation>
+    </message>
+    <message>
+        <location filename="../qml/AddressCard.qml" line="114"/>
+        <source>The router did not tell (UPnP is off or unsupported).</source>
+        <translation>Modem bildirmedi (UPnP kapalı veya desteklenmiyor).</translation>
+    </message>
+    <message>
+        <location filename="../qml/AddressCard.qml" line="121"/>
+        <source>Find out via the internet</source>
+        <translation>İnternetten öğren</translation>
+    </message>
+    <message>
+        <location filename="../qml/AddressCard.qml" line="123"/>
+        <source>Sends one request to api.ipify.org, which replies with your public IP address.</source>
+        <translation>api.ipify.org adresine tek bir istek gönderir; yanıt olarak dış IP adresiniz gelir.</translation>
+    </message>
+    <message>
+        <location filename="../qml/AddressCard.qml" line="134"/>
+        <source>The router&apos;s own address is not public: your provider shares one IP between customers (CGNAT). Connections from the internet cannot reach this computer even with port forwarding; use a VPN such as Tailscale or ZeroTier instead.</source>
+        <translation>Modemin kendi adresi herkese açık değil: internet sağlayıcınız bir IP&apos;yi birden fazla müşteriyle paylaşıyor (CGNAT). Port yönlendirme yapılsa bile internetten bu bilgisayara ulaşılamaz; bunun yerine Tailscale veya ZeroTier gibi bir VPN kullanın.</translation>
+    </message>
+    <message>
+        <location filename="../qml/AddressCard.qml" line="135"/>
+        <source>To connect from outside this network: forward TCP port %1 on the router to %2, and turn off &quot;Accept connections only from the local network&quot;.</source>
+        <translation>Bu ağın dışından bağlanmak için: modemde TCP %1 portunu %2 adresine yönlendirin ve &quot;Sadece yerel ağdan gelen bağlantıları kabul et&quot; seçeneğini kapatın.</translation>
+    </message>
+</context>
+<context>
     <name>ConnectPanel</name>
     <message>
         <location filename="../qml/ConnectPanel.qml" line="8"/>

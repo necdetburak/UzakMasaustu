@@ -13,3 +13,6 @@ enum class SelfTestMode {
 // capture, H.264 encode/decode, monitor switching and file transfer.
 // Writes a report to `reportPath` and returns the exit code.
 int runSelfTest(const QString &reportPath, SelfTestMode mode);
+
+// Lists local addresses and asks the router (UPnP) for the external one.
+int runNetworkSelfTest(const QString &reportPath);

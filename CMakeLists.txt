@@ -37,6 +37,7 @@ set(UZM_SOURCES
     src/common/Identity.h src/common/Identity.cpp
     src/common/Discovery.h src/common/Discovery.cpp
     src/common/Language.h src/common/Language.cpp
+    src/common/NetworkInfo.h src/common/NetworkInfo.cpp
     src/media/MfUtil.h
     src/media/ColorConvert.h src/media/ColorConvert.cpp
     src/media/ScreenCapturer.h src/media/ScreenCapturer.cpp
@@ -67,6 +68,7 @@ qt_add_qml_module(appUzakMasaustu
         qml/SessionPage.qml
         qml/PinDialog.qml
         qml/TransferList.qml
+        qml/AddressCard.qml
 )
 
 target_include_directories(appUzakMasaustu PRIVATE

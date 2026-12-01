@@ -61,16 +61,26 @@ ApplicationWindow {
                 columnSpacing: 16
                 rowSpacing: 16
 
+                AddressCard {
+                    Layout.columnSpan: parent.columns
+                    Layout.fillWidth: true
+                    Layout.topMargin: 16
+                    Layout.leftMargin: 16
+                    Layout.rightMargin: 16
+                }
+
                 HostPanel {
                     Layout.fillWidth: true
                     Layout.alignment: Qt.AlignTop
                     Layout.margins: 16
+                    Layout.topMargin: 0
                     Layout.rightMargin: parent.columns === 2 ? 0 : 16
                 }
                 ConnectPanel {
                     Layout.fillWidth: true
                     Layout.alignment: Qt.AlignTop
                     Layout.margins: 16
+                    Layout.topMargin: 0
                     Layout.leftMargin: parent.columns === 2 ? 0 : 16
                 }
             }
